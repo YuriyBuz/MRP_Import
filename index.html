@@ -15,6 +15,8 @@
 <script crossorigin src="https://unpkg.com/react@18.2.0/umd/react.production.min.js"></script>
 <script crossorigin src="https://unpkg.com/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
 <script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 
 <style>
@@ -77,6 +79,19 @@ html[data-theme="dark"] .brand img{filter:brightness(2) saturate(.15)}
 .tel b{display:block;color:var(--ink);font-size:12.5px;letter-spacing:.04em;margin-top:2px}
 .tel .warn{color:var(--gold)}
 .hud-act{display:flex;gap:8px;flex-wrap:wrap}
+.btn-map{background:color-mix(in srgb, var(--ion) 18%, var(--hull));border-color:var(--ion);color:var(--ion);font-weight:600}
+.btn-map.on{background:var(--ion);color:var(--void)}
+.map-wrap{position:relative;height:clamp(340px,58vh,680px);border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--deck)}
+.map-wrap svg{position:absolute;inset:0;width:100%;height:100%}
+.map-tip{position:absolute;pointer-events:none;background:var(--hull2);border:1px solid var(--line2);border-radius:6px;padding:8px 10px;font-size:13px;line-height:1.4;max-width:260px;color:var(--ink);box-shadow:var(--shadow)}
+.map-tbl{width:100%;border-collapse:collapse;margin-top:16px;font-size:14px}
+.map-tbl th{text-align:left;color:var(--mute);font-weight:500;font-size:12px;border-bottom:1px solid var(--line2);padding:8px}
+.map-tbl td{border-bottom:1px solid var(--line);padding:9px 8px;vertical-align:top}
+.map-tbl tr{cursor:pointer}.map-tbl tr.sel td{background:var(--ion-soft)}
+.map-bar{height:5px;background:var(--line);border-radius:3px;margin-top:6px;overflow:hidden}.map-bar span{display:block;height:100%;background:var(--flare)}
+.map-legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:10px;font-size:12px;color:var(--mute)}
+@media(max-width:700px){.map-tbl .hide-s{display:none}}
+
 
 .btn{
   border:1px solid var(--line2); background:var(--hull); color:var(--ink);
@@ -747,6 +762,135 @@ function Card({ item, a, index, theme, onChange, onRemove, chart, ai, onChart, o
   );
 }
 
+/* ================= карта вантажів ================= */
+// Порт відправлення й ETA порту беруться з DOCS (вкладка «Документи»), якщо контейнер там є;
+// інакше маршрут рахується від Шанхая, а прибуття — дата прибуття поставки (склад).
+const MAP_PORT = {shanghai:[121.8,31.2],ningbo:[121.9,29.9],qingdao:[120.4,36.0],tianjin:[117.8,38.9],xingang:[117.8,38.9],shenzhen:[114.1,22.5],xiamen:[118.1,24.5],gdansk:[18.67,54.40],kyiv:[30.52,50.45]};
+const MAP_PORT_UA = {shanghai:'Шанхай',ningbo:'Нінбо',qingdao:'Циндао',tianjin:'Тяньцзінь',xingang:'Тяньцзінь',shenzhen:'Шеньчжень',xiamen:'Сямень',gdansk:'Гданськ',kyiv:'Київ'};
+const MAP_SEA = [[122.6,30.6],[121.0,25.5],[117,20],[110.5,10],[105,3.5],[103.8,1.25],[100.5,3.6],[97,6],[90,5.6],[80.6,5.4],[70,-2],[58,-15],[46,-28],[35,-35.6],[20,-36.6],[15,-32],[10,-18],[1,0],[-17,12],[-18,22],[-12,36],[-10,43.5],[-5.5,48.6],[1.5,50.9],[4.5,53.2],[8,55.5],[10.4,57.9],[12.0,56.3],[12.8,55.4],[14.5,55],[18.67,54.40]];
+const MAP_LAND = [[18.67,54.40],[21,52.23],[24,50.7],[30.52,50.45]];
+const DOCS = {
+  MRKU2719770:{pol:'shanghai', etaPort:'2026-12-26', note:'MSK'},
+  TIIU9660782:{pol:'shanghai', etd:'2026-12-01', etaPort:'2027-01-16', note:'MSK · вантаж не вказано'},
+  TCLU5705033:{pol:'qingdao',  etd:'2026-12-09', etaPort:'2027-01-23', note:'MUNICH MAERSK 649W · B/L QDWJLZ261104415 (збірний)'},
+  SUDU6933358:{pol:'tianjin',  etd:'2026-12-08', etaPort:'2027-01-30', note:'BEIJING MAERSK 649W · HBL ZM26120258'}
+};
+let LAND_CACHE = null;
+function MapView({ items, today, onOpen }){
+  const box = React.useRef(null), svgRef = React.useRef(null);
+  const [land, setLand] = useState(LAND_CACHE);
+  const [sel, setSel] = useState(null);
+  const [err, setErr] = useState('');
+  useEffect(() => {
+    if (land) return;
+    fetch('land-110m.json').then(r => r.json()).then(t => { LAND_CACHE = topojson.feature(t, t.objects.land); setLand(LAND_CACHE); })
+      .catch(() => setErr('Не вдалося завантажити контури материків'));
+  }, []);
+
+  const ships = useMemo(() => {
+    const out = [];
+    items.forEach(it => [1,2,3].forEach(n => {
+      const qty = num(it['d'+n+'Qty']), stage = it['d'+n+'Stage'] || '';
+      const cont = String(it['d'+n+'Cont']||'').trim().toUpperCase();
+      const doc = DOCS[cont] || null;
+      const send = parseISO(doc && doc.etd || it['d'+n+'Send']), wh = parseISO(it['d'+n+'Date']);
+      const isCont = /^[A-Z]{4}\d{7}$/.test(cont);
+      const moving = SHIPPED.indexOf(stage) >= 0 && stage !== 'done';
+      if (qty <= 0 || stage === 'done' || !(moving || isCont)) return;
+      const polKey = doc ? doc.pol : 'shanghai';
+      const etaPort = parseISO(doc && doc.etaPort);
+      out.push({ key: it.id+'_'+n, id: it.id, name: it.name, qty, cont, stage, send, wh, etaPort, polKey, guess: !doc, note: doc ? doc.note : '' });
+    }));
+    return out;
+  }, [items]);
+
+  const placed = useMemo(() => {
+    if (typeof d3 === 'undefined') return [];
+    const along = (line, f) => {
+      const seg = []; let tot = 0;
+      for (let i = 1; i < line.length; i++){ const d = d3.geoDistance(line[i-1], line[i]); seg.push(d); tot += d; }
+      let t = Math.max(0, Math.min(1, f)) * tot;
+      for (let i = 0; i < seg.length; i++){ if (t <= seg[i]) return d3.geoInterpolate(line[i], line[i+1])(seg[i] ? t/seg[i] : 0); t -= seg[i]; }
+      return line[line.length-1];
+    };
+    return ships.map(s => {
+      const pol = MAP_PORT[s.polKey] || MAP_PORT.shanghai;
+      const sea = [pol, ...MAP_SEA];
+      const full = [...sea, ...MAP_LAND.slice(1)];
+      let pos, where, pct;
+      if (!s.send || today < s.send){ pos = pol; pct = 0; where = s.send ? `У порту ${MAP_PORT_UA[s.polKey]}, відправка через ${dayDiff(today, s.send)} дн` : `У порту ${MAP_PORT_UA[s.polKey]}, дата відправки невідома`; }
+      else if (s.etaPort && today < s.etaPort){ pct = (today - s.send)/(s.etaPort - s.send); pos = along(sea, pct); where = `Море, до Гданська ${dayDiff(today, s.etaPort)} дн`; }
+      else if (s.etaPort && s.wh && today < s.wh){ pct = 1; pos = along(MAP_LAND, (today - s.etaPort)/(s.wh - s.etaPort)); where = `Гданськ → склад, ще ${dayDiff(today, s.wh)} дн`; }
+      else if (!s.etaPort && s.wh && today < s.wh){ pct = (today - s.send)/(s.wh - s.send); pos = along(full, pct); where = `У дорозі, на складі через ${dayDiff(today, s.wh)} дн`; }
+      else { pct = 1; pos = MAP_PORT.kyiv; where = 'Дата прибуття минула — перевірте етап'; }
+      return Object.assign({}, s, { pos, where, pct });
+    });
+  }, [ships, today]);
+
+  useEffect(() => {
+    if (!land || !box.current || !svgRef.current) return;
+    const draw = () => {
+      const W = box.current.clientWidth, H = box.current.clientHeight;
+      const proj = d3.geoNaturalEarth1().fitExtent([[10,10],[W-10,H-10]], {type:'MultiPoint',coordinates:[[-22,62],[132,-40],[132,62],[-22,-40]]});
+      const path = d3.geoPath(proj);
+      const svg = d3.select(svgRef.current); svg.selectAll('*').remove();
+      const cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue(n).trim();
+      svg.append('path').attr('d', path(d3.geoGraticule10())).attr('fill','none').attr('stroke', v('--line')).attr('stroke-width',.5);
+      svg.append('path').attr('d', path(land)).attr('fill', v('--hull2')).attr('stroke', v('--line2')).attr('stroke-width',.7);
+      const pols = [...new Set(placed.map(p => p.polKey))];
+      if (!pols.length) pols.push('shanghai');
+      pols.forEach(k => svg.append('path').attr('d', path({type:'LineString',coordinates:[MAP_PORT[k], MAP_SEA[0]]})).attr('fill','none').attr('stroke', v('--ion')).attr('stroke-width',1.4).attr('opacity',.7));
+      svg.append('path').attr('d', path({type:'LineString',coordinates:MAP_SEA})).attr('fill','none').attr('stroke', v('--ion')).attr('stroke-width',1.6).attr('opacity',.7);
+      svg.append('path').attr('d', path({type:'LineString',coordinates:MAP_LAND})).attr('fill','none').attr('stroke', v('--ion')).attr('stroke-width',1.6).attr('stroke-dasharray','5 4').attr('opacity',.7);
+      const small = W < 560;
+      [...pols, 'gdansk', 'kyiv'].forEach(k => { const [x,y] = proj(MAP_PORT[k]);
+        svg.append('circle').attr('cx',x).attr('cy',y).attr('r',3.5).attr('fill', v('--ink'));
+        if (!small || k === 'gdansk') svg.append('text').attr('x', k==='gdansk'||k==='tianjin' ? x-8 : x+8).attr('y', k==='qingdao' ? y+16 : y-6).attr('text-anchor', k==='gdansk'||k==='tianjin' ? 'end' : 'start')
+          .attr('font-size',12).attr('font-weight',600).attr('fill', v('--mute')).text(MAP_PORT_UA[k]); });
+      const seen = {};
+      placed.forEach((p, i) => {
+        let [x,y] = proj(p.pos); const k = Math.round(x/12)+'_'+Math.round(y/12); const n = seen[k] = (seen[k]||0)+1; if (n > 1) x += (n-1)*13;
+        p._x = x; p._y = y;
+        const g = svg.append('g').style('cursor','pointer').on('click', () => setSel(s => s === i ? null : i));
+        if (sel === i) g.append('circle').attr('cx',x).attr('cy',y).attr('r',14).attr('fill','none').attr('stroke', v('--flare')).attr('stroke-width',2);
+        g.append('circle').attr('cx',x).attr('cy',y).attr('r',7).attr('fill', p.guess ? v('--gold') : v('--flare')).attr('stroke', v('--deck')).attr('stroke-width',2);
+        if (!small) g.append('text').attr('x',x+10).attr('y',y-9).attr('font-size',11).attr('font-weight',600).attr('fill', v('--ink')).text(p.cont || p.name.slice(0,18));
+      });
+    };
+    draw();
+    const ro = new ResizeObserver(draw); ro.observe(box.current);
+    return () => ro.disconnect();
+  }, [land, placed, sel]);
+
+  const cur = sel !== null ? placed[sel] : null;
+  const atSea = placed.filter(p => p.send && today >= p.send && p.pct < 1).length;
+  return (
+    <div className="shell">
+      <div className="panel pad">
+        <div className="eyebrow">Карта вантажів</div>
+        <h2 style={{margin:'4px 0 6px'}}>{placed.length ? `${placed.length} поставок у маршруті, ${atSea} у дорозі` : 'Немає поставок у дорозі'}</h2>
+        <div style={{color:'var(--mute)',fontSize:13}}>Положення приблизне: частка шляху за датами відправки й прибуття, маршрут Maersk через мис Доброї Надії. Показано поставки з номером контейнера або з етапом «море / порт / авто».</div>
+        <div className="map-wrap" ref={box} style={{marginTop:14}}>
+          <svg ref={svgRef}></svg>
+          {err && <div style={{position:'absolute',inset:0,display:'grid',placeItems:'center',color:'var(--mute)'}}>{err}</div>}
+          {cur && cur._x !== undefined && (
+            <div className="map-tip" style={{left:Math.min(cur._x+14, (box.current?box.current.clientWidth:600)-270), top:Math.max(cur._y-80,6)}}>
+              <b>{cur.cont || 'без контейнера'}</b><br/>{cur.name}<br/>{fmtN(cur.qty)} · {cur.where}{cur.note?<><br/><span style={{color:'var(--mute)'}}>{cur.note}</span></>:null}
+            </div>)}
+        </div>
+        <div className="map-legend"><span>— море</span><span>- - авто Гданськ → Київ</span><span style={{color:'var(--flare)'}}>● дані з документів</span><span style={{color:'var(--gold)'}}>● маршрут орієнтовний (від Шанхая)</span></div>
+        <table className="map-tbl"><thead><tr><th>Контейнер</th><th>Позиція</th><th>Де зараз</th><th className="hide-s">Відправка</th><th className="hide-s">ETA порт</th><th>На складі</th></tr></thead>
+          <tbody>{placed.map((p,i) => (
+            <tr key={p.key} className={sel===i?'sel':''} onClick={() => setSel(sel===i?null:i)}>
+              <td className="mono">{p.cont || '—'}</td><td>{p.name}<div style={{color:'var(--mute)',fontSize:12}}>{fmtN(p.qty)}</div></td>
+              <td>{p.where}<div className="map-bar"><span style={{width:Math.round(Math.min(1,p.pct)*100)+'%'}}></span></div></td>
+              <td className="mono hide-s">{fmtD(p.send)}</td><td className="mono hide-s">{fmtD(p.etaPort)}</td><td className="mono">{fmtD(p.wh)}</td>
+            </tr>))}</tbody></table>
+      </div>
+    </div>
+  );
+}
+
 /* ================= додаток ================= */
 function App(){
   const [items, setItems] = useState([]);
@@ -1021,6 +1165,7 @@ function App(){
                   onClick={() => setCfg(Object.assign({}, cfg, {theme: theme==='dark'?'light':'dark'}))}>
             {theme==='dark' ? '☀' : '☾'}
           </button>
+          <button className={'btn btn-map'+(tab==='map'?' on':'')} onClick={() => setTab(tab==='map'?'deck':'map')}>{tab==='map'?'← До палуби':'🗺 Карта вантажів'}</button>
           <button className="btn" onClick={() => load(false)} disabled={busy}>{busy?'Читаю…':'Синхронізувати'}</button>
           <button className="btn btn-key" onClick={() => save()} disabled={saving || !items.length || meta.schemaOk === false}>{saving?'Пишу…':'Зберегти'}</button>
           <button className="btn" onClick={addItem}>+ Позиція</button>
@@ -1029,7 +1174,7 @@ function App(){
         </div>
       </div>
 
-      {tab === 'cfg' ? (
+      {tab === 'map' ? <MapView items={items} today={today}/> : tab === 'cfg' ? (
         <div className="shell sett">
           <div className="panel pad">
             <div className="eyebrow">Підключення</div>
