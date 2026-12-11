@@ -777,6 +777,9 @@ const DOCS = {
   MSGU1111843:{pol:'shanghai',  etd:'2026-12-16', note:'MSC CLAIRE QB649W · HBL ZM26120773 · пломба FX51717595'},
   SUDU6933358:{pol:'tianjin',  etd:'2026-12-07', etaPort:'2027-02-04', via:'suez', note:'Maersk · через Ульсан, Нінбо, Порт-Саїд · HBL ZM26120258'}
 };
+// позиції українського виробництва (вкладка «Позиції»): на карту морських поставок не потрапляють
+const LOCAL_ITEMS = ['Колпачек пластик', 'Пляшка Скло  280'];
+const isLocal = name => LOCAL_ITEMS.some(k => String(name||'').indexOf(k) >= 0);
 let LAND_CACHE = null;
 function MapView({ items, today, onOpen }){
   const box = React.useRef(null), svgRef = React.useRef(null);
@@ -791,7 +794,7 @@ function MapView({ items, today, onOpen }){
 
   const ships = useMemo(() => {
     const out = [];
-    items.forEach(it => [1,2,3].forEach(n => {
+    items.filter(it => !isLocal(it.name)).forEach(it => [1,2,3].forEach(n => {
       const qty = num(it['d'+n+'Qty']), stage = it['d'+n+'Stage'] || '';
       const cont = String(it['d'+n+'Cont']||'').trim().toUpperCase();
       const doc = DOCS[cont] || null;
