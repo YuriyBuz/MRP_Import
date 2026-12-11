@@ -337,13 +337,18 @@ const PAYS = [ {k:'',t:'—',full:'Без оплати'}, {k:'pre',t:'ПЕРЕД
 /* ================= розрахунок ================= */
 const HORIZON = 420;
 
+// індивідуальне плече для позицій українського виробництва (вкладка «Позиції»)
+const ITEM_LEAD = [ {k:'Колпачек пластик', d:30, src:'Лакма'}, {k:'Пляшка Скло  280', d:21, src:'Костопіль'} ];
+const itemLead = name => ITEM_LEAD.find(x => String(name||'').indexOf(x.k) >= 0) || null;
+
 function analyze(item, ctx){
   const today = ctx.today;
   const stockDate = ctx.stockDate || today;
   const monthly = num(item.consumption);
   const daily = monthly / 30;
   const entered = num(item.stock);
-  const lead = ctx.leadTime;
+  const own = itemLead(item.name);
+  const lead = own ? own.d : ctx.leadTime;
   const safety = monthly * num(ctx.minStock);
   const over = monthly * num(ctx.overStock);
 
@@ -451,7 +456,7 @@ function analyze(item, ctx){
     flags.push({t:`Тимчасово нижче мінімуму з ${fmtD(addDays(today, firstSafety))}`, bad:false});
 
   return {
-    monthly, daily, entered, aged, stockNow, safety, over,
+    monthly, daily, entered, aged, stockNow, safety, over, lead, leadSrc: own ? own.src : "",
     covNow: monthly > 0 ? stockNow / monthly : Infinity,
     dels, future, slots, flags, state,
     series, gaps, firstGap, localBuy, preGap,
@@ -730,7 +735,7 @@ function Card({ item, a, index, theme, onChange, onRemove, chart, ai, onChart, o
         </div>
 
         <div className="pad cell gate">
-          <span className="cap">Замовити до</span>
+          <span className="cap">Замовити до{a.leadSrc ? ` · ${a.leadSrc}, ${a.lead} дн` : ''}</span>
           <span className={'when '+g}>
             {a.state==='idle' ? '—' : a.beyond ? 'не треба' : a.orderDate ? (a.orderDay <= 0 ? 'ВЖЕ' : fmtD(a.orderDate)) : '—'}
           </span>
