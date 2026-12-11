@@ -768,13 +768,14 @@ function Card({ item, a, index, theme, onChange, onRemove, chart, ai, onChart, o
 const MAP_PORT = {shanghai:[121.8,31.2],ningbo:[121.9,29.9],qingdao:[120.4,36.0],tianjin:[117.8,38.9],xingang:[117.8,38.9],shenzhen:[114.1,22.5],xiamen:[118.1,24.5],gdansk:[18.67,54.40],kyiv:[30.52,50.45]};
 const MAP_PORT_UA = {shanghai:'Шанхай',ningbo:'Нінбо',qingdao:'Циндао',tianjin:'Тяньцзінь',xingang:'Тяньцзінь',shenzhen:'Шеньчжень',xiamen:'Сямень',gdansk:'Гданськ',kyiv:'Київ'};
 const MAP_SEA = [[122.6,30.6],[121.0,25.5],[117,20],[110.5,10],[105,3.5],[103.8,1.25],[100.5,3.6],[97,6],[90,5.6],[80.6,5.4],[70,-2],[58,-15],[46,-28],[35,-35.6],[20,-36.6],[15,-32],[10,-18],[1,0],[-17,12],[-18,22],[-12,36],[-10,43.5],[-5.5,48.6],[1.5,50.9],[4.5,53.2],[8,55.5],[10.4,57.9],[12.0,56.3],[12.8,55.4],[14.5,55],[18.67,54.40]];
+const MAP_SEA_SUEZ = [[122.6,30.6],[121.0,25.5],[117,20],[110.5,10],[105,3.5],[103.8,1.25],[100.5,3.6],[97,6],[90,5.6],[80.6,5.4],[62,13],[51,12.6],[43.4,12.6],[39,19],[35,26],[32.6,29.5],[32.3,31.3],[26,33.8],[15,36.3],[10.5,37.6],[2,37.3],[-5.6,35.95],[-9.6,37.5],[-10,43.5],[-5.5,48.6],[1.5,50.9],[4.5,53.2],[8,55.5],[10.4,57.9],[12.0,56.3],[12.8,55.4],[14.5,55],[18.67,54.40]];
 const MAP_LAND = [[18.67,54.40],[21,52.23],[24,50.7],[30.52,50.45]];
 const DOCS = {
   MRKU2719770:{pol:'shanghai', etaPort:'2026-12-26', note:'MSK'},
-  TIIU9660782:{pol:'shanghai', etd:'2026-12-01', etaPort:'2027-01-16', note:'MERETE MAERSK 648W · B/L ZJSM26120392 · пломба CN3202779'},
-  TCLU5705033:{pol:'qingdao',  etd:'2026-12-09', etaPort:'2027-01-23', note:'MUNICH MAERSK 649W · B/L QDWJLZ261104415 (збірний)'},
+  TIIU9660782:{pol:'shanghai', etd:'2026-12-01', etaPort:'2027-01-14', via:'suez', note:'MERETE MAERSK 648W · B/L ZJSM26120392 · пломба CN3202779'},
+  TCLU5705033:{pol:'qingdao',  etd:'2026-12-20', note:'LCL · B/L QDWJLZ261104415 · очікуємо судовихід 20.12'},
   MSGU1111843:{pol:'shanghai',  etd:'2026-12-16', note:'MSC CLAIRE QB649W · HBL ZM26120773 · пломба FX51717595'},
-  SUDU6933358:{pol:'tianjin',  etd:'2026-12-08', etaPort:'2027-01-30', note:'BEIJING MAERSK 649W · HBL ZM26120258'}
+  SUDU6933358:{pol:'tianjin',  etd:'2026-12-07', etaPort:'2027-02-04', via:'suez', note:'Maersk · через Ульсан, Нінбо, Порт-Саїд · HBL ZM26120258'}
 };
 let LAND_CACHE = null;
 function MapView({ items, today, onOpen }){
@@ -800,7 +801,7 @@ function MapView({ items, today, onOpen }){
       if (qty <= 0 || stage === 'done' || !(moving || isCont)) return;
       const polKey = doc ? doc.pol : 'shanghai';
       const etaPort = parseISO(doc && doc.etaPort);
-      out.push({ key: it.id+'_'+n, id: it.id, name: it.name, qty, cont, stage, send, wh, etaPort, polKey, guess: !doc, note: doc ? doc.note : '' });
+      out.push({ via: doc && doc.via, key: it.id+'_'+n, id: it.id, name: it.name, qty, cont, stage, send, wh, etaPort, polKey, guess: !doc, note: doc ? doc.note : '' });
     }));
     return out;
   }, [items]);
@@ -816,7 +817,7 @@ function MapView({ items, today, onOpen }){
     };
     return ships.map(s => {
       const pol = MAP_PORT[s.polKey] || MAP_PORT.shanghai;
-      const sea = [pol, ...MAP_SEA];
+      const sea = [pol, ...(s.via==='suez' ? MAP_SEA_SUEZ : MAP_SEA)];
       const full = [...sea, ...MAP_LAND.slice(1)];
       let pos, where, pct;
       if (!s.send || today < s.send){ pos = pol; pct = 0; where = s.send ? `У порту ${MAP_PORT_UA[s.polKey]}, відправка через ${dayDiff(today, s.send)} дн` : `У порту ${MAP_PORT_UA[s.polKey]}, дата відправки невідома`; }
@@ -842,6 +843,7 @@ function MapView({ items, today, onOpen }){
       if (!pols.length) pols.push('shanghai');
       pols.forEach(k => svg.append('path').attr('d', path({type:'LineString',coordinates:[MAP_PORT[k], MAP_SEA[0]]})).attr('fill','none').attr('stroke', v('--ion')).attr('stroke-width',1.4).attr('opacity',.7));
       svg.append('path').attr('d', path({type:'LineString',coordinates:MAP_SEA})).attr('fill','none').attr('stroke', v('--ion')).attr('stroke-width',1.6).attr('opacity',.7);
+      if (placed.some(p => p.via === 'suez')) svg.append('path').attr('d', path({type:'LineString',coordinates:MAP_SEA_SUEZ})).attr('fill','none').attr('stroke', v('--ion')).attr('stroke-width',1.4).attr('stroke-dasharray','2 3').attr('opacity',.7);
       svg.append('path').attr('d', path({type:'LineString',coordinates:MAP_LAND})).attr('fill','none').attr('stroke', v('--ion')).attr('stroke-width',1.6).attr('stroke-dasharray','5 4').attr('opacity',.7);
       const small = W < 560;
       [...pols, 'gdansk', 'kyiv'].forEach(k => { const [x,y] = proj(MAP_PORT[k]);
@@ -870,7 +872,7 @@ function MapView({ items, today, onOpen }){
       <div className="panel pad">
         <div className="eyebrow">Карта вантажів</div>
         <h2 style={{margin:'4px 0 6px'}}>{placed.length ? `${placed.length} поставок у маршруті, ${atSea} у дорозі` : 'Немає поставок у дорозі'}</h2>
-        <div style={{color:'var(--mute)',fontSize:13}}>Положення приблизне: частка шляху за датами відправки й прибуття, маршрут Maersk через мис Доброї Надії. Показано поставки з номером контейнера або з етапом «море / порт / авто».</div>
+        <div style={{color:'var(--mute)',fontSize:13}}>Положення приблизне: частка шляху за датами відправки й прибуття, основний маршрут через мис Доброї Надії, пунктиром — через Суецький канал, якщо так іде контейнер. Показано поставки з номером контейнера або з етапом «море / порт / авто».</div>
         <div className="map-wrap" ref={box} style={{marginTop:14}}>
           <svg ref={svgRef}></svg>
           {err && <div style={{position:'absolute',inset:0,display:'grid',placeItems:'center',color:'var(--mute)'}}>{err}</div>}
