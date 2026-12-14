@@ -221,6 +221,17 @@ html[data-theme="dark"] .date-in::-webkit-calendar-picker-indicator{filter:inver
 .pipe button.on span{color:var(--void)}
 .stage-now{font-size:10.5px;color:var(--mute);display:flex;justify-content:space-between;gap:8px;align-items:center}
 .stage-now b{color:var(--ion);font-weight:600}
+.payline{font-size:11px;margin-top:6px;padding:5px 8px;border-radius:6px;border:1px solid var(--line);color:var(--mute)}
+.payline b{color:inherit}
+.payline.soon{color:var(--gold);border-color:color-mix(in srgb, var(--gold) 55%, transparent)}
+.payline.late{color:var(--flare);border-color:color-mix(in srgb, var(--flare) 55%, transparent);font-weight:600}
+.payline.paid{color:var(--jade)}
+.payplan{margin-bottom:18px}
+.payplan .map-tbl{margin-top:10px}
+.pp-left{font-size:11px;color:var(--mute);margin-top:2px}
+.pp-soon td:first-child,.pp-soon .pp-left{color:var(--gold)}
+.pp-late td:first-child,.pp-late .pp-left{color:var(--flare);font-weight:600}
+.pp-paid td{color:var(--dim)}
 .pays{display:flex;gap:4px}
 .pays button{
   border:1px solid var(--line);background:var(--deck);color:var(--dim);
@@ -666,7 +677,8 @@ function Slot({ n, item, a, onChange }){
                     onClick={() => onChange(`d${n}Pay`, p.k)}>{p.t}</button>
           ))}
         </span>
-      </div></>}
+      </div>
+      {(() => { const pi = payInfo(cont, midnight(new Date()), pay); return pi ? <PayLine pi={pi}/> : null; })()}</>}
 
       <div className="proj">
         {!s ? <><span>Порожній слот</span><b>—</b></> :
@@ -776,12 +788,96 @@ const MAP_SEA = [[122.6,30.6],[121.0,25.5],[117,20],[110.5,10],[105,3.5],[103.8,
 const MAP_SEA_SUEZ = [[122.6,30.6],[121.0,25.5],[117,20],[110.5,10],[105,3.5],[103.8,1.25],[100.5,3.6],[97,6],[90,5.6],[80.6,5.4],[62,13],[51,12.6],[43.4,12.6],[39,19],[35,26],[32.6,29.5],[32.3,31.3],[26,33.8],[15,36.3],[10.5,37.6],[2,37.3],[-5.6,35.95],[-9.6,37.5],[-10,43.5],[-5.5,48.6],[1.5,50.9],[4.5,53.2],[8,55.5],[10.4,57.9],[12.0,56.3],[12.8,55.4],[14.5,55],[18.67,54.40]];
 const MAP_LAND = [[18.67,54.40],[21,52.23],[24,50.7],[30.52,50.45]];
 const DOCS = {
-  MRKU2719770:{pol:'shanghai', etaPort:'2026-12-26', note:'MSK'},
-  TIIU9660782:{pol:'shanghai', etd:'2026-12-01', etaPort:'2027-01-14', via:'suez', note:'MERETE MAERSK 648W · B/L ZJSM26120392 · пломба CN3202779'},
-  TCLU5705033:{pol:'qingdao',  etd:'2026-12-20', note:'LCL · B/L QDWJLZ261104415 · очікуємо судовихід 20.12'},
-  MSGU1111843:{pol:'shanghai',  etd:'2026-12-16', note:'MSC CLAIRE QB649W · HBL ZM26120773 · пломба FX51717595'},
-  SUDU6933358:{pol:'tianjin',  etd:'2026-12-07', etaPort:'2027-02-04', via:'suez', note:'Maersk · через Ульсан, Нінбо, Порт-Саїд · HBL ZM26120258'}
+  MRKU2719770:{pol:'shanghai', etd:'2026-11-13', etaPort:'2027-01-02', note:'MURCIA MAERSK → Seroja Lima · HBL ZJSM26110866 · пломба CN8162138',
+               pay:{sup:'Gana Biotech', inv:'PR20260922', total:59450, paid:37700, cur:'USD'}},
+  TIIU9660782:{pol:'shanghai', etd:'2026-12-01', etaPort:'2027-01-16', via:'suez', note:'MERETE MAERSK 648W · B/L ZJSM26120392 · пломба CN3202779',
+               pay:{sup:'Gana Biotech', inv:'PR20261029', total:75800, paid:37900, cur:'USD', est:true}},
+  TCLU5705033:{pol:'qingdao',  etd:'2026-12-20', etaPort:'2027-02-06', note:'LCL · B/L QDWJLZ261104415',
+               pay:{sup:'Shandong Jincheng', inv:'PI-20260910-002-R1', total:null, paid:null, cur:'USD'}},
+  MSGU1111843:{pol:'shanghai',  etd:'2026-12-18', etaPort:'2027-01-25', note:'MSC CLAIRE QB649W · HBL ZM26120773 · пломба FX51717595',
+               pay:{sup:'Foodchem', inv:'NTWFQ261109019', total:22172.5, paid:22172.5, cur:'USD'}},
+  SUDU6933358:{pol:'tianjin',  etd:'2026-12-10', etaPort:'2027-02-04', via:'suez', note:'Maersk · через Ульсан, Нінбо, Порт-Саїд · HBL ZM26120258',
+               pay:{sup:'Shandong Jincheng', inv:'PI-20261110-002-R3', total:null, paid:2733.7, cur:'USD'}}
 };
+// Залишок платимо приблизно за тиждень до ETA в порту. Вихідні та свята (без розрахунків у USD) — попередній робочий день.
+const PAY_LEAD = 7;
+const PAY_OFF = ['12-25', '01-01'];
+const payDue = eta => {
+  if (!eta) return null;
+  let d = addDays(eta, -PAY_LEAD);
+  const off = x => x.getDay() === 0 || x.getDay() === 6 || PAY_OFF.indexOf(toISO(x).slice(5)) >= 0;
+  while (off(d)) d = addDays(d, -1);
+  return d;
+};
+// pay — позначка оплати з MRP: «Повна оплата» закриває залишок, навіть якщо в DOCS ще не оновлено
+const payInfo = (cont, today, pay) => {
+  const key = String(cont || '').trim().toUpperCase();
+  const doc = DOCS[key];
+  if (!doc || !doc.pay) return null;
+  const p = doc.pay, eta = parseISO(doc.etaPort), due = payDue(eta);
+  let bal = (p.total != null && p.paid != null) ? Math.max(0, p.total - p.paid) : null;
+  if (pay === 'full') bal = 0;
+  const left = due ? dayDiff(today, due) : null;
+  const st = bal === 0 ? 'paid' : left === null ? 'wait' : left < 0 ? 'late' : left <= 7 ? 'soon' : 'wait';
+  return { cont: key, p, eta, due, bal, left, st };
+};
+const fmtMoney = (v, cur) => v == null ? '?' :
+  v.toLocaleString('uk-UA', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' ' + cur;
+const payLeftTxt = pi => pi.st === 'paid' ? 'сплачено' : pi.left === null ? 'немає ETA' :
+  pi.left < 0 ? `прострочено ${-pi.left} дн` : pi.left === 0 ? 'сьогодні' : `через ${pi.left} дн`;
+function PayLine({ pi }){
+  if (pi.st === 'paid') return <div className="payline paid">Оплачено повністю{pi.p.total != null ? ` · ${fmtMoney(pi.p.total, pi.p.cur)}` : ''}</div>;
+  const amt = pi.bal === null ? 'залишок: сума невідома' : `залишок ${pi.p.est ? '~' : ''}${fmtMoney(pi.bal, pi.p.cur)}`;
+  return (
+    <div className={'payline ' + pi.st} title={`${pi.p.sup} · ${pi.p.inv}${pi.p.est ? ' · сума оцінена, інвойсу немає' : ''} · ETA порт ${fmtD(pi.eta)}`}>
+      {amt} · сплатити до <b>{fmtD(pi.due)}</b> · {payLeftTxt(pi)}
+    </div>
+  );
+}
+function PayPlan({ items, today, onPick }){
+  const rows = useMemo(() => {
+    const by = {};
+    Object.keys(DOCS).forEach(k => { if (DOCS[k].pay) by[k] = { names: [], ids: [], full: true, seen: false, done: true }; });
+    items.forEach(it => [1,2,3].forEach(n => {
+      const c = String(it['d'+n+'Cont'] || '').trim().toUpperCase();
+      if (!by[c] || num(it['d'+n+'Qty']) <= 0) return;
+      const b = by[c];
+      b.seen = true; b.names.push(it.name); b.ids.push(it.id);
+      if (it['d'+n+'Pay'] !== 'full') b.full = false;
+      if (it['d'+n+'Stage'] !== 'done') b.done = false;
+    }));
+    const rank = { late: 0, soon: 1, wait: 2, paid: 3 };
+    return Object.keys(by)
+      .map(k => Object.assign(payInfo(k, today, by[k].seen && by[k].full ? 'full' : ''), { names: by[k].names, ids: by[k].ids, done: by[k].seen && by[k].done }))
+      .filter(r => !(r.st === 'paid' && r.done))
+      .sort((a, b) => rank[a.st] - rank[b.st] || ((a.due ? +a.due : 9e15) - (b.due ? +b.due : 9e15)));
+  }, [items, today]);
+  if (!rows.length) return null;
+  const open = rows.filter(r => r.st !== 'paid');
+  const sum = open.filter(r => r.bal !== null).reduce((s, r) => s + r.bal, 0);
+  const unknown = open.filter(r => r.bal === null).length;
+  return (
+    <div className="panel pad payplan">
+      <div className="eyebrow">Оплата залишків · за {PAY_LEAD} дн до ETA в порту</div>
+      <div style={{color:'var(--mute)',fontSize:13}}>
+        До сплати {open.length ? <b style={{color:'var(--ink)'}}>{fmtMoney(sum, 'USD')}</b> : '0'}
+        {unknown ? ` + ${unknown} з невідомою сумою` : ''}. «~» — сума оцінена, інвойсу ще немає.
+      </div>
+      <table className="map-tbl">
+        <thead><tr><th>Сплатити до</th><th>Контейнер</th><th>Постачальник · інвойс</th><th className="hide-s">Позиція</th><th>Залишок</th><th className="hide-s">ETA порт</th></tr></thead>
+        <tbody>{rows.map(r => (
+          <tr key={r.cont} className={'pp-' + r.st} onClick={() => r.ids.length && onPick(r.ids[0])}>
+            <td className="mono">{r.st === 'paid' ? '—' : fmtD(r.due)}<div className="pp-left">{payLeftTxt(r)}</div></td>
+            <td className="mono">{r.cont}</td>
+            <td>{r.p.sup}<div style={{color:'var(--mute)',fontSize:12}}>{r.p.inv}</div></td>
+            <td className="hide-s" style={{fontSize:12.5}}>{r.names.length ? r.names.join(' · ') : '—'}</td>
+            <td className="mono">{r.st === 'paid' ? '0' : r.bal === null ? '?' : (r.p.est ? '~' : '') + fmtMoney(r.bal, r.p.cur)}</td>
+            <td className="mono hide-s">{fmtD(r.eta)}</td>
+          </tr>))}</tbody>
+      </table>
+    </div>
+  );
+}
 // позиції українського виробництва (вкладка «Позиції»): на карту морських поставок не потрапляють
 const LOCAL_ITEMS = ['Колпачек пластик', 'Пляшка Скло  280'];
 const isLocal = name => LOCAL_ITEMS.some(k => String(name||'').indexOf(k) >= 0);
@@ -1292,6 +1388,8 @@ function App(){
               <div className="panel tile"><div className="k">Без оплати</div><div className="v" style={{color:stat.unpaid?'var(--gold)':'var(--dim)'}}>{stat.unpaid}</div><div className="s">замовлень не оплачено</div></div>
               <div className="panel tile"><div className="k">Питання до даних</div><div className="v" style={{color:stat.flags?'var(--gold)':'var(--dim)'}}>{stat.flags}</div><div className="s">{stat.noStage?`+${stat.noStage} без етапу`:'перевірити рядки'}</div></div>
             </div>
+
+            <PayPlan items={items} today={today} onPick={jump}/>
 
             <div className="toolbar no-print">
               <input className="field search" placeholder="Пошук позиції" value={q} onChange={e => setQ(e.target.value)}/>
