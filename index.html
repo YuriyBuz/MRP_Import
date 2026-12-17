@@ -47,7 +47,7 @@ html[data-theme="light"]{
 html,body{margin:0;padding:0}
 body{
   background:var(--void); color:var(--ink);
-  font-family:'Exo 2',system-ui,sans-serif; font-size:14px;
+  font-family:'Exo 2',system-ui,sans-serif; font-size:16px;
   background-image:
     radial-gradient(1200px 620px at 50% -12%, var(--ion-soft), transparent 62%),
     linear-gradient(transparent 95%, var(--grid) 95%),
@@ -71,38 +71,38 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid 
   padding:12px 22px; display:flex; align-items:center; gap:20px; flex-wrap:wrap;
 }
 .brand{display:flex;align-items:center;gap:12px;flex-shrink:0}
-.brand img{height:26px;width:auto}
+.brand img{height:30px;width:auto}
 html[data-theme="dark"] .brand img{filter:brightness(2) saturate(.15)}
-.wordmark{font-weight:800;font-size:17px;letter-spacing:.24em;text-transform:uppercase}
+.wordmark{font-weight:800;font-size:20px;letter-spacing:.2em;text-transform:uppercase}
 .wordmark span{color:var(--ion)}
-.hud-tel{display:flex;gap:18px;flex:1;flex-wrap:wrap;font-size:11px;color:var(--mute)}
-.tel b{display:block;color:var(--ink);font-size:12.5px;letter-spacing:.04em;margin-top:2px}
+.hud-tel{display:flex;gap:18px;flex:1;flex-wrap:wrap;font-size:13.5px;color:var(--mute)}
+.tel b{display:block;color:var(--ink);font-size:15px;letter-spacing:.04em;margin-top:2px}
 .tel .warn{color:var(--gold)}
 .hud-act{display:flex;gap:8px;flex-wrap:wrap}
 .btn-map{background:color-mix(in srgb, var(--ion) 18%, var(--hull));border-color:var(--ion);color:var(--ion);font-weight:600}
 .btn-map.on{background:var(--ion);color:var(--void)}
 .map-wrap{position:relative;height:clamp(340px,58vh,680px);border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--deck)}
 .map-wrap svg{position:absolute;inset:0;width:100%;height:100%}
-.map-tip{position:absolute;pointer-events:none;background:var(--hull2);border:1px solid var(--line2);border-radius:6px;padding:8px 10px;font-size:13px;line-height:1.4;max-width:260px;color:var(--ink);box-shadow:var(--shadow)}
-.map-tbl{width:100%;border-collapse:collapse;margin-top:16px;font-size:14px}
-.map-tbl th{text-align:left;color:var(--mute);font-weight:500;font-size:12px;border-bottom:1px solid var(--line2);padding:8px}
+.map-tip{position:absolute;pointer-events:none;background:var(--hull2);border:1px solid var(--line2);border-radius:6px;padding:8px 10px;font-size:15px;line-height:1.4;max-width:260px;color:var(--ink);box-shadow:var(--shadow)}
+.map-tbl{width:100%;border-collapse:collapse;margin-top:16px;font-size:16px}
+.map-tbl th{text-align:left;color:var(--mute);font-weight:500;font-size:14px;border-bottom:1px solid var(--line2);padding:8px}
 .map-tbl td{border-bottom:1px solid var(--line);padding:9px 8px;vertical-align:top}
 .map-tbl tr{cursor:pointer}.map-tbl tr.sel td{background:var(--ion-soft)}
 .map-bar{height:5px;background:var(--line);border-radius:3px;margin-top:6px;overflow:hidden}.map-bar span{display:block;height:100%;background:var(--flare)}
-.map-legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:10px;font-size:12px;color:var(--mute)}
+.map-legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:10px;font-size:14px;color:var(--mute)}
 @media(max-width:700px){.map-tbl .hide-s{display:none}}
 
 
 .btn{
   border:1px solid var(--line2); background:var(--hull); color:var(--ink);
-  padding:8px 14px; border-radius:9px; font-size:11.5px; font-weight:600;
-  letter-spacing:.1em; text-transform:uppercase; display:inline-flex; align-items:center; gap:7px;
+  padding:8px 14px; border-radius:9px; font-size:13.5px; font-weight:600;
+  letter-spacing:.06em; text-transform:uppercase; display:inline-flex; align-items:center; gap:7px;
   transition:.18s;
 }
 .btn:hover{border-color:var(--ion);box-shadow:var(--glow)}
 .btn:disabled{opacity:.42;cursor:not-allowed;box-shadow:none}
 .btn-key{background:color-mix(in srgb, var(--gold) 16%, var(--hull));border-color:var(--gold);color:var(--gold)}
-.btn-sm{padding:6px 11px;font-size:10.5px}
+.btn-sm{padding:6px 11px;font-size:13px}
 .btn-ic{padding:8px 11px}
 
 /* ================= каркас ================= */
@@ -117,7 +117,7 @@ html[data-theme="dark"] .brand img{filter:brightness(2) saturate(.15)}
   background:linear-gradient(90deg,transparent,var(--ion),transparent);opacity:.55;
 }
 .eyebrow{
-  font-size:10px;letter-spacing:.3em;text-transform:uppercase;color:var(--dim);
+  font-size:12.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--mute);font-weight:600;
   display:flex;align-items:center;gap:10px;
 }
 .eyebrow::after{content:'';flex:1;height:1px;background:var(--line)}
@@ -125,15 +125,15 @@ html[data-theme="dark"] .brand img{filter:brightness(2) saturate(.15)}
 /* ================= горизонт ================= */
 .horizon{padding:18px 20px 8px;margin-bottom:18px}
 .horizon svg{width:100%;height:auto;display:block;margin-top:14px}
-.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:10.5px;color:var(--mute);padding:6px 2px 10px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--mute);padding:6px 2px 10px}
 .legend i{display:inline-block;width:16px;height:4px;border-radius:2px;margin-right:6px;vertical-align:middle}
 
 /* ================= плитки ================= */
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:12px;margin-bottom:18px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:14px;margin-bottom:18px}
 .tile{padding:14px 16px}
-.tile .k{font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:var(--dim)}
-.tile .v{font-size:30px;font-weight:700;line-height:1.1;margin-top:6px}
-.tile .s{font-size:10.5px;color:var(--mute);margin-top:2px}
+.tile .k{font-size:12.5px;letter-spacing:.14em;font-weight:600;text-transform:uppercase;color:var(--dim)}
+.tile .v{font-size:34px;font-weight:700;line-height:1.1;margin-top:6px}
+.tile .s{font-size:13px;color:var(--mute);margin-top:2px}
 .v-now{color:var(--flare)}
 .v-soon{color:var(--gold)}
 .v-ion{color:var(--ion)}
@@ -142,46 +142,46 @@ html[data-theme="dark"] .brand img{filter:brightness(2) saturate(.15)}
 .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
 .field{
   background:var(--deck);border:1px solid var(--line);border-radius:9px;
-  color:var(--ink);padding:9px 12px;font-size:13px;
+  color:var(--ink);padding:9px 12px;font-size:15px;
 }
 .field:focus{border-color:var(--ion);box-shadow:var(--glow);outline:none}
 .search{min-width:230px}
 
 /* ================= картка ================= */
-.card{margin-bottom:14px}
-.card-grid{display:grid;grid-template-columns:minmax(300px,1.05fr) 158px repeat(3,minmax(238px,1fr))}
+.card{margin-bottom:18px}
+.card-grid{display:grid;grid-template-columns:minmax(300px,1.05fr) 176px repeat(3,minmax(250px,1fr))}
 .pad{padding:16px}
 .cell{border-left:1px solid var(--line)}
-.idx{font-size:10px;color:var(--dim);letter-spacing:.2em}
+.idx{font-size:12.5px;color:var(--dim);letter-spacing:.12em}
 .name-in{
   width:100%;background:transparent;border:none;border-bottom:1px solid var(--line);
-  color:var(--ink);font-size:15px;font-weight:600;padding:6px 0;margin:4px 0 14px;
+  color:var(--ink);font-size:17px;font-weight:600;padding:6px 0;margin:4px 0 14px;
 }
 .name-in:focus{border-color:var(--ion);outline:none}
 .duo{display:flex;gap:10px}
-.lab{font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--dim);display:block;margin-bottom:5px}
+.lab{font-size:12px;letter-spacing:.1em;font-weight:600;text-transform:uppercase;color:var(--dim);display:block;margin-bottom:5px}
 .num-in{
   width:100%;background:var(--deck);border:1px solid var(--line);border-radius:8px;
-  color:var(--ion);padding:7px 9px;font-size:14px;font-weight:700;
+  color:var(--ion);padding:7px 9px;font-size:16px;font-weight:700;
   font-family:'JetBrains Mono',monospace;
 }
 .num-in:focus{border-color:var(--ion);box-shadow:var(--glow);outline:none}
 .date-in{
   width:100%;background:var(--deck);border:1px solid var(--line);border-radius:8px;
-  color:var(--ink);padding:6px 7px;font-size:12px;font-family:'JetBrains Mono',monospace;
+  color:var(--ink);padding:6px 7px;font-size:14px;font-family:'JetBrains Mono',monospace;
 }
 html[data-theme="dark"] .date-in::-webkit-calendar-picker-indicator{filter:invert(.85) sepia(1) saturate(4) hue-rotate(165deg)}
 .txt-in{
   width:100%;background:var(--deck);border:1px solid var(--line);border-radius:8px;
-  color:var(--mute);padding:5px 8px;font-size:11px;font-family:'JetBrains Mono',monospace;
+  color:var(--mute);padding:5px 8px;font-size:13.5px;font-family:'JetBrains Mono',monospace;
 }
-.real{margin-top:12px;font-size:11.5px;color:var(--mute);line-height:1.65}
+.real{margin-top:12px;font-size:13.5px;color:var(--mute);line-height:1.65}
 .real b{color:var(--ink);font-family:'JetBrains Mono',monospace}
 
 .gate{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:4px}
-.gate .when{font-size:19px;font-weight:700;font-family:'JetBrains Mono',monospace}
-.gate .cap{font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--dim)}
-.gate .sub{font-size:10.5px;color:var(--mute);line-height:1.4}
+.gate .when{font-size:22px;font-weight:700;font-family:'JetBrains Mono',monospace}
+.gate .cap{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+.gate .sub{font-size:13px;color:var(--mute);line-height:1.4}
 .g-now{color:var(--flare)}
 .g-soon{color:var(--gold)}
 .g-ok{color:var(--jade)}
@@ -191,23 +191,23 @@ html[data-theme="dark"] .date-in::-webkit-calendar-picker-indicator{filter:inver
 .slot{position:relative}
 .slot.live{background:linear-gradient(180deg,var(--ion-soft),transparent 70%)}
 .slot-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px}
-.slot-n{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);font-weight:600}
+.slot-n{font-size:12.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);font-weight:600}
 .slot.live .slot-n{color:var(--ion)}
 .route{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:end;margin-bottom:10px}
-.transit{font-size:9.5px;color:var(--ion);text-align:center;padding-bottom:8px;white-space:nowrap}
-.proj{border-top:1px solid var(--line);padding-top:9px;margin-top:10px;font-size:11px;display:grid;grid-template-columns:1fr auto;gap:5px;color:var(--mute)}
-.proj b{font-family:'JetBrains Mono',monospace;color:var(--ink);font-size:12.5px}
+.transit{font-size:12px;color:var(--ion);text-align:center;padding-bottom:8px;white-space:nowrap}
+.proj{border-top:1px solid var(--line);padding-top:9px;margin-top:10px;font-size:13.5px;display:grid;grid-template-columns:1fr auto;gap:5px;color:var(--mute)}
+.proj b{font-family:'JetBrains Mono',monospace;color:var(--ink);font-size:15px}
 .proj b.neg{color:var(--flare)}
 .proj b.pos{color:var(--jade)}
 .short{
-  margin-top:8px;font-size:10.5px;line-height:1.45;color:var(--flare);
+  margin-top:8px;font-size:13px;line-height:1.45;color:var(--flare);
   border-left:2px solid var(--flare);padding-left:8px;
 }
 
 /* ---- конвеєр етапів ---- */
 .pipe{display:flex;gap:3px;margin:10px 0 6px}
 .pipe button{
-  flex:1;height:16px;border-radius:4px;border:1px solid var(--line);
+  flex:1;height:22px;border-radius:6px;border:1px solid var(--line);
   background:var(--deck);padding:0;position:relative;transition:.15s;
 }
 .pipe button:hover{border-color:var(--ion)}
@@ -216,26 +216,26 @@ html[data-theme="dark"] .date-in::-webkit-calendar-picker-indicator{filter:inver
 .pipe button.cur{box-shadow:var(--glow)}
 .pipe button span{
   position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
-  font-size:7.5px;font-weight:700;letter-spacing:.02em;color:var(--dim);
+  font-size:10px;font-weight:700;letter-spacing:.02em;color:var(--dim);
 }
 .pipe button.on span{color:var(--void)}
-.stage-now{font-size:10.5px;color:var(--mute);display:flex;justify-content:space-between;gap:8px;align-items:center}
+.stage-now{font-size:13px;color:var(--mute);display:flex;justify-content:space-between;gap:8px;align-items:center}
 .stage-now b{color:var(--ion);font-weight:600}
-.payline{font-size:11px;margin-top:6px;padding:5px 8px;border-radius:6px;border:1px solid var(--line);color:var(--mute)}
+.payline{font-size:13.5px;margin-top:6px;padding:5px 8px;border-radius:6px;border:1px solid var(--line);color:var(--mute)}
 .payline b{color:inherit}
 .payline.soon{color:var(--gold);border-color:color-mix(in srgb, var(--gold) 55%, transparent)}
 .payline.late{color:var(--flare);border-color:color-mix(in srgb, var(--flare) 55%, transparent);font-weight:600}
 .payline.paid{color:var(--jade)}
 .payplan{margin-bottom:18px}
 .payplan .map-tbl{margin-top:10px}
-.pp-left{font-size:11px;color:var(--mute);margin-top:2px}
+.pp-left{font-size:13.5px;color:var(--mute);margin-top:2px}
 .pp-soon td:first-child,.pp-soon .pp-left{color:var(--gold)}
 .pp-late td:first-child,.pp-late .pp-left{color:var(--flare);font-weight:600}
 .pp-paid td{color:var(--dim)}
 .pays{display:flex;gap:4px}
 .pays button{
   border:1px solid var(--line);background:var(--deck);color:var(--dim);
-  font-size:9.5px;padding:3px 8px;border-radius:20px;transition:.15s;
+  font-size:12px;padding:3px 8px;border-radius:20px;transition:.15s;
 }
 .pays button:hover{border-color:var(--gold)}
 .pays button.on{background:color-mix(in srgb, var(--gold) 20%, var(--deck));border-color:var(--gold);color:var(--gold);font-weight:700}
@@ -246,7 +246,7 @@ html[data-theme="dark"] .date-in::-webkit-calendar-picker-indicator{filter:inver
 
 .flags{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 .flag{
-  font-size:9.5px;padding:3px 9px;border-radius:20px;
+  font-size:12px;padding:3px 9px;border-radius:20px;
   border:1px solid var(--gold);color:var(--gold);
   background:color-mix(in srgb, var(--gold) 12%, transparent);
 }
@@ -254,22 +254,22 @@ html[data-theme="dark"] .date-in::-webkit-calendar-picker-indicator{filter:inver
 .flag.bad{border-color:var(--flare);color:var(--flare);background:color-mix(in srgb, var(--flare) 12%, transparent)}
 
 .drawer{border-top:1px solid var(--line);background:var(--sheen);padding:18px}
-.ai-text{white-space:pre-wrap;line-height:1.75;font-size:13px;color:var(--ink);max-height:520px;overflow:auto}
+.ai-text{white-space:pre-wrap;line-height:1.75;font-size:15px;color:var(--ink);max-height:520px;overflow:auto}
 
 .toast{
   position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:200;
   background:var(--hull);border:1px solid var(--line2);border-radius:11px;
-  padding:12px 20px;font-size:13px;box-shadow:var(--shadow);color:var(--ink);
+  padding:12px 20px;font-size:15px;box-shadow:var(--shadow);color:var(--ink);
 }
 .toast.err{border-color:var(--flare);color:var(--flare)}
 
 .empty{text-align:center;padding:64px 24px;color:var(--mute)}
-.empty h2{font-weight:600;font-size:17px;color:var(--ink);margin:0 0 8px}
+.empty h2{font-weight:600;font-size:19px;color:var(--ink);margin:0 0 8px}
 
 .sett{max-width:760px;margin:0 auto}
-.sett h3{font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:var(--ion);margin:26px 0 12px;font-weight:600}
+.sett h3{font-size:13.5px;letter-spacing:.24em;text-transform:uppercase;color:var(--ion);margin:26px 0 12px;font-weight:600}
 .grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
-.hint{font-size:10.5px;color:var(--dim);margin-top:5px;line-height:1.55}
+.hint{font-size:13px;color:var(--dim);margin-top:5px;line-height:1.55}
 
 @media (max-width:1240px){
   .card-grid{grid-template-columns:1fr 1fr}
@@ -291,6 +291,114 @@ html[data-theme="dark"] .date-in::-webkit-calendar-picker-indicator{filter:inver
 }
 .no-print{}
 body.printing .no-print{display:none !important}
+
+/* ================= ОБ'ЄМ ================= */
+html[data-theme="dark"]{
+  --hi:rgba(255,255,255,.09);           /* верхній відблиск */
+  --lo:rgba(0,0,0,.45);                 /* нижня тінь краю */
+  --raise:0 1px 0 rgba(255,255,255,.05) inset, 0 -1px 0 rgba(0,0,0,.35) inset,
+          0 2px 4px rgba(0,0,0,.35), 0 10px 22px -6px rgba(0,0,0,.55), 0 28px 48px -24px rgba(0,0,0,.75);
+  --raise-hi:0 1px 0 rgba(255,255,255,.07) inset, 0 -1px 0 rgba(0,0,0,.35) inset,
+          0 4px 8px rgba(0,0,0,.35), 0 16px 30px -8px rgba(0,0,0,.6), 0 0 0 1px rgba(95,212,255,.18), 0 0 30px -6px rgba(95,212,255,.25);
+  --btn:linear-gradient(180deg,#22365A 0%,#16253F 100%);
+  --btn-sh:0 1px 0 rgba(255,255,255,.12) inset, 0 -2px 0 rgba(0,0,0,.35) inset, 0 2px 3px rgba(0,0,0,.45), 0 6px 14px -6px rgba(0,0,0,.6);
+  --well:inset 0 2px 5px rgba(0,0,0,.55), inset 0 0 0 1px rgba(0,0,0,.25), 0 1px 0 rgba(255,255,255,.05);
+  --panel-bg:linear-gradient(180deg,#17284A 0%,#111E36 55%,#0D182B 100%);
+}
+html[data-theme="light"]{
+  --hi:rgba(255,255,255,.95);
+  --lo:rgba(11,22,38,.10);
+  --raise:0 1px 0 #fff inset, 0 -1px 0 rgba(11,22,38,.06) inset,
+          0 1px 2px rgba(11,22,38,.10), 0 6px 14px -4px rgba(11,22,38,.14), 0 22px 40px -22px rgba(11,22,38,.30);
+  --raise-hi:0 1px 0 #fff inset, 0 -1px 0 rgba(11,22,38,.06) inset,
+          0 2px 4px rgba(11,22,38,.12), 0 12px 26px -6px rgba(11,22,38,.22), 0 0 0 1px rgba(10,98,196,.25);
+  --btn:linear-gradient(180deg,#FFFFFF 0%,#E7EEF7 100%);
+  --btn-sh:0 1px 0 #fff inset, 0 -2px 0 rgba(11,22,38,.07) inset, 0 1px 2px rgba(11,22,38,.18), 0 4px 10px -4px rgba(11,22,38,.25);
+  --well:inset 0 2px 4px rgba(11,22,38,.12), inset 0 0 0 1px rgba(11,22,38,.04), 0 1px 0 #fff;
+  --panel-bg:linear-gradient(180deg,#FFFFFF 0%,#F7FAFD 60%,#EEF3F9 100%);
+  --void:#E6ECF4;
+}
+
+/* панелі й картки — підняті над фоном */
+.panel{background:var(--panel-bg);box-shadow:var(--raise);border-color:var(--line)}
+.card,.tile{transition:transform .18s ease, box-shadow .18s ease}
+.card:hover,.tile:hover{transform:translateY(-2px);box-shadow:var(--raise-hi)}
+.tile .v{text-shadow:0 2px 10px color-mix(in srgb, currentColor 30%, transparent)}
+html[data-theme="light"] .tile .v{text-shadow:0 1px 0 #fff, 0 2px 6px rgba(11,22,38,.12)}
+.tile{border-top:1px solid var(--line2)}
+
+/* шапка */
+.hud{box-shadow:0 1px 0 var(--hi) inset, 0 2px 6px rgba(0,0,0,.25), 0 14px 30px -14px rgba(0,0,0,.6)}
+html[data-theme="light"] .hud{box-shadow:0 1px 0 #fff inset, 0 1px 3px rgba(11,22,38,.10), 0 10px 24px -14px rgba(11,22,38,.28)}
+.tel b{font-size:15px}
+.hud-tel{gap:10px;order:3;flex:1 1 100%;font-size:12.5px}
+.hud-tel .tel{padding:5px 12px;border-radius:10px;background:var(--deck);box-shadow:var(--well);border:1px solid var(--line);white-space:nowrap}
+.hud-act{margin-left:auto}
+
+/* кнопки — опуклі, при натисканні «вдавлюються» */
+.btn{background:var(--btn);box-shadow:var(--btn-sh);padding:10px 16px;border-radius:10px;
+  transition:transform .12s, box-shadow .12s, border-color .12s}
+.btn:hover{border-color:var(--ion);box-shadow:var(--btn-sh), var(--glow);transform:translateY(-1px)}
+.btn:active{transform:translateY(1px);box-shadow:var(--well)}
+.btn-sm{padding:7px 12px}
+.btn-ic{padding:10px 13px}
+.btn-key{background:linear-gradient(180deg,color-mix(in srgb, var(--gold) 30%, var(--hull)),color-mix(in srgb, var(--gold) 12%, var(--hull)))}
+.btn-map{background:linear-gradient(180deg,color-mix(in srgb, var(--ion) 30%, var(--hull)),color-mix(in srgb, var(--ion) 12%, var(--hull)))}
+.btn-map.on{background:linear-gradient(180deg,color-mix(in srgb, var(--ion) 88%, #fff),var(--ion));color:var(--void)}
+
+/* поля — втиснуті «колодязі» */
+.field,.num-in,.date-in,.txt-in{box-shadow:var(--well)}
+.field{padding:10px 13px}
+.num-in{padding:8px 10px;font-size:17px}
+.date-in{padding:7px 8px}
+.txt-in{padding:6px 9px}
+.field:focus,.num-in:focus,.date-in:focus,.txt-in:focus{box-shadow:var(--well), var(--glow)}
+.name-in{font-size:18px}
+
+/* слоти доставки — окремі «підносики» всередині картки */
+.slot{background:linear-gradient(180deg,var(--sheen),transparent)}
+.slot.live{background:linear-gradient(180deg,var(--ion-soft),transparent 75%);
+  box-shadow:inset 0 1px 0 color-mix(in srgb, var(--ion) 45%, transparent)}
+.gate{background:radial-gradient(120% 80% at 50% 0%, var(--sheen), transparent)}
+.gate .when{text-shadow:0 2px 10px color-mix(in srgb, currentColor 35%, transparent)}
+html[data-theme="light"] .gate .when{text-shadow:none}
+
+/* конвеєр етапів — втиснуті сегменти, активні опуклі */
+.pipe{gap:4px}
+.pipe button{box-shadow:var(--well)}
+.pipe button.on{background:linear-gradient(180deg,color-mix(in srgb, var(--ion) 80%, #fff),var(--ion));
+  box-shadow:0 1px 0 rgba(255,255,255,.35) inset, 0 2px 4px rgba(0,0,0,.3)}
+.pipe button.on.done{background:linear-gradient(180deg,color-mix(in srgb, var(--jade) 80%, #fff),var(--jade))}
+.pipe button span{font-size:10px}
+
+/* оплата, прапорці, перемикачі */
+.payline{padding:7px 10px;border-radius:8px;background:var(--deck);box-shadow:var(--well)}
+.pays button{font-size:12px;padding:4px 10px;box-shadow:var(--btn-sh);background:var(--btn)}
+.pays button.on{box-shadow:var(--well)}
+.flag{font-size:12px;padding:4px 10px;box-shadow:0 1px 0 var(--hi) inset, 0 1px 2px rgba(0,0,0,.2)}
+
+/* таблиці */
+.map-tbl{font-size:15px}
+.map-tbl th{font-size:13px;font-weight:600;letter-spacing:.03em;background:var(--sheen)}
+.map-tbl tbody tr{transition:background .12s}
+.map-tbl tbody tr:hover td{background:var(--ion-soft)}
+.map-wrap{box-shadow:var(--well);border-radius:12px}
+.map-tip{box-shadow:var(--raise);font-size:14px}
+
+.drawer{box-shadow:inset 0 6px 12px -8px rgba(0,0,0,.45)}
+html[data-theme="light"] .drawer{box-shadow:inset 0 6px 12px -8px rgba(11,22,38,.18)}
+.toast{box-shadow:var(--raise-hi);font-size:15px}
+.real{font-size:14px}
+.proj b{font-size:15px}
+.sett h3{font-size:13px}
+
+/* маршрут: дві дати поруч на всю ширину, транзит — рядком нижче */
+.route{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 10px;align-items:end}
+.route .transit{grid-column:1/-1;order:3;display:flex;align-items:center;gap:10px;padding:0;font-size:13px;font-weight:600}
+.route .transit::before,.route .transit::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--ion))}
+.route .transit::after{background:linear-gradient(90deg,var(--ion),transparent)}
+.date-in{min-width:0;font-size:14px}
+@media (max-width:760px){.hud{position:static}.hud-tel .tel{padding:4px 10px}}
 </style>
 </head>
 <body>
@@ -483,9 +591,9 @@ function analyze(item, ctx){
 
 /* ================= горизонт ================= */
 function Horizon({ rows, today, onPick, theme }){
-  const W = 1560, padL = 262, padR = 34, padT = 28, rowH = 18;
+  const W = 1560, padL = 330, padR = 34, padT = 34, rowH = 24;
   const days = 365, inner = W - padL - padR;
-  const H = padT + rows.length * rowH + 28;
+  const H = padT + rows.length * rowH + 34;
   const x = d => padL + (d / days) * inner;
   const axis = theme === 'light' ? '#61758F' : '#8AA2C0';
   const grid = theme === 'light' ? 'rgba(12,60,120,.10)' : 'rgba(150,195,255,.10)';
@@ -500,8 +608,8 @@ function Horizon({ rows, today, onPick, theme }){
     <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label="Горизонт постачання">
       {months.map(m => (
         <g key={m.d}>
-          <line x1={x(m.d)} y1={padT-8} x2={x(m.d)} y2={H-22} stroke={grid}/>
-          <text x={x(m.d)} y={H-6} fill={axis} fontSize="10.5" textAnchor="middle" fontFamily="JetBrains Mono, monospace">
+          <line x1={x(m.d)} y1={padT-8} x2={x(m.d)} y2={H-26} stroke={grid}/>
+          <text x={x(m.d)} y={H-6} fill={axis} fontSize="13" textAnchor="middle" fontFamily="JetBrains Mono, monospace">
             {m.dt.getMonth()===0
               ? m.dt.toLocaleDateString('uk-UA',{month:'short'}).toUpperCase()+" '"+String(m.dt.getFullYear()).slice(2)
               : m.dt.toLocaleDateString('uk-UA',{month:'short'})}
@@ -509,8 +617,8 @@ function Horizon({ rows, today, onPick, theme }){
         </g>
       ))}
 
-      <line x1={x(0)} y1={padT-14} x2={x(0)} y2={H-22} stroke="var(--ion)" strokeWidth="2" opacity=".8"/>
-      <text x={x(0)} y={padT-19} fill="var(--ion)" fontSize="10" textAnchor="middle"
+      <line x1={x(0)} y1={padT-14} x2={x(0)} y2={H-26} stroke="var(--ion)" strokeWidth="2" opacity=".8"/>
+      <text x={x(0)} y={padT-19} fill="var(--ion)" fontSize="12.5" fontWeight="700" textAnchor="middle"
             fontFamily="JetBrains Mono, monospace" letterSpacing="1.5">СЬОГОДНІ</text>
 
       {rows.map((r, i) => {
@@ -522,28 +630,28 @@ function Horizon({ rows, today, onPick, theme }){
           if (a.monthly <= 0){ fill = 'var(--dim)'; op = .3; }
           else if (s <= 0.001){ fill = 'var(--flare)'; op = 1; }
           else if (s < a.safety){ fill = 'var(--gold)'; op = .95; }
-          cells.push(<rect key={w} x={x(w*7)} y={y+4} width={inner/52 - 1} height="8" rx="1.5" fill={fill} opacity={op}/>);
+          cells.push(<rect key={w} x={x(w*7)} y={y+6} width={inner/52 - 1.2} height="12" rx="2.5" fill={fill} opacity={op}/>);
         }
         return (
           <g key={r.item.id} style={{cursor:'pointer'}} onClick={() => onPick(r.item.id)}>
-            <text x={padL-12} y={y+12} fontSize="11.5" textAnchor="end"
+            <text x={padL-14} y={y+16.5} fontSize="14" textAnchor="end"
                   fill={a.state==='now'?'var(--flare)':a.state==='soon'?'var(--gold)':'var(--mute)'}>
-              {r.item.name.length > 40 ? r.item.name.slice(0,39)+'…' : r.item.name}
+              {r.item.name.length > 42 ? r.item.name.slice(0,41)+'…' : r.item.name}
             </text>
             {cells}
             {a.future.map(d => d.day <= days && (
               <g key={d.n}>
-                <line x1={x(d.day)} y1={y+2} x2={x(d.day)} y2={y+14} stroke="var(--ion)" strokeWidth="2"/>
-                <circle cx={x(d.day)} cy={y+8} r="4"
+                <line x1={x(d.day)} y1={y+2} x2={x(d.day)} y2={y+22} stroke="var(--ion)" strokeWidth="2"/>
+                <circle cx={x(d.day)} cy={y+12} r="5.5"
                         fill={d.confirmed ? 'var(--ion)' : 'var(--void)'}
                         stroke="var(--ion)" strokeWidth="1.6"/>
               </g>
             ))}
             {a.orderDay !== null && a.orderDay > 0 && a.orderDay <= days && (
-              <polygon points={`${x(a.orderDay)},${y+1} ${x(a.orderDay)+5},${y+8} ${x(a.orderDay)},${y+15} ${x(a.orderDay)-5},${y+8}`} fill="var(--gold)"/>
+              <polygon points={`${x(a.orderDay)},${y+2} ${x(a.orderDay)+7},${y+12} ${x(a.orderDay)},${y+22} ${x(a.orderDay)-7},${y+12}`} fill="var(--gold)"/>
             )}
             {a.orderDay !== null && a.orderDay <= 0 && (
-              <polygon className="pulse" points={`${x(0)},${y+1} ${x(0)+5},${y+8} ${x(0)},${y+15} ${x(0)-5},${y+8}`} fill="var(--flare)"/>
+              <polygon className="pulse" points={`${x(0)},${y+2} ${x(0)+7},${y+12} ${x(0)},${y+22} ${x(0)-7},${y+12}`} fill="var(--flare)"/>
             )}
           </g>
         );
@@ -554,7 +662,7 @@ function Horizon({ rows, today, onPick, theme }){
 
 /* ================= графік позиції ================= */
 function ItemChart({ a, today, theme }){
-  const W = 1200, H = 250, padL = 78, padR = 54, padT = 22, padB = 30;
+  const W = 1200, H = 270, padL = 96, padR = 54, padT = 24, padB = 34;
   const iw = W-padL-padR, ih = H-padT-padB;
   const days = Math.max(220, ...a.future.map(d => d.day + 45));
   const pts = [];
@@ -579,27 +687,27 @@ function ItemChart({ a, today, theme }){
       {ticks.map(d => (
         <g key={d}>
           <line x1={X(d)} y1={padT} x2={X(d)} y2={H-padB} stroke="var(--line)" opacity=".5"/>
-          <text x={X(d)} y={H-padB+16} fill={axis} fontSize="10" textAnchor="middle" fontFamily="JetBrains Mono, monospace">
+          <text x={X(d)} y={H-padB+20} fill={axis} fontSize="13" textAnchor="middle" fontFamily="JetBrains Mono, monospace">
             {fmtD(addDays(today,d)).slice(0,5)}
           </text>
         </g>
       ))}
       {a.over > 0 && a.over < yMax && (
         <g><line x1={padL} y1={Y(a.over)} x2={W-padR} y2={Y(a.over)} stroke="var(--violet)" strokeDasharray="6 5" strokeWidth="1.3"/>
-           <text x={padL-8} y={Y(a.over)+4} fill="var(--violet)" fontSize="10.5" textAnchor="end">оверсток</text></g>
+           <text x={padL-8} y={Y(a.over)+4} fill="var(--violet)" fontSize="13" textAnchor="end">оверсток</text></g>
       )}
       {a.safety > 0 && (
         <g><line x1={padL} y1={Y(a.safety)} x2={W-padR} y2={Y(a.safety)} stroke="var(--gold)" strokeDasharray="6 5" strokeWidth="1.3"/>
-           <text x={padL-8} y={Y(a.safety)+4} fill="var(--gold)" fontSize="10.5" textAnchor="end">мін. запас</text></g>
+           <text x={padL-8} y={Y(a.safety)+4} fill="var(--gold)" fontSize="13" textAnchor="end">мін. запас</text></g>
       )}
       <line x1={padL} y1={Y(0)} x2={W-padR} y2={Y(0)} stroke="var(--flare)" strokeWidth="1.3" strokeDasharray="4 4"/>
-      <text x={padL-8} y={Y(0)+4} fill="var(--flare)" fontSize="10.5" textAnchor="end">0</text>
+      <text x={padL-8} y={Y(0)+4} fill="var(--flare)" fontSize="13" textAnchor="end">0</text>
 
       {(a.gaps||[]).filter(g => g.from <= days).map((g,i) => (
         <g key={'g'+i}>
           <rect x={X(g.from)} y={padT} width={Math.max(2, X(Math.min(g.to+1, days)) - X(g.from))} height={ih}
                 fill="var(--flare)" opacity=".13"/>
-          <text x={X(g.from)+4} y={padT+13} fill="var(--flare)" fontSize="10.5" fontWeight="700">ринок ≈ {fmtN(g.qty)}</text>
+          <text x={X(g.from)+4} y={padT+15} fill="var(--flare)" fontSize="13" fontWeight="700">ринок ≈ {fmtN(g.qty)}</text>
         </g>
       ))}
       <path d={`${path} L ${X(days)},${Y(yMin)} L ${padL},${Y(yMin)} Z`} fill="url(#fillG)"/>
@@ -609,14 +717,14 @@ function ItemChart({ a, today, theme }){
         <g key={d.n}>
           <line x1={X(d.day)} y1={padT} x2={X(d.day)} y2={H-padB} stroke="var(--ion)" strokeDasharray="3 4" opacity=".45"/>
           <circle cx={X(d.day)} cy={Y(a.stockAt(d.day))} r="5" fill={d.confirmed?'var(--jade)':'var(--void)'} stroke="var(--jade)" strokeWidth="2"/>
-          <text x={X(d.day)} y={Y(a.stockAt(d.day))-13} fill="var(--jade)" fontSize="11" textAnchor="middle" fontFamily="JetBrains Mono, monospace">
+          <text x={X(d.day)} y={Y(a.stockAt(d.day))-14} fill="var(--jade)" fontSize="14" fontWeight="700" textAnchor="middle" fontFamily="JetBrains Mono, monospace">
             +{fmtN(d.qty)}
           </text>
         </g>
       ))}
       {a.orderDay !== null && a.orderDay >= 0 && a.orderDay <= days && (
         <g><line x1={X(a.orderDay)} y1={padT} x2={X(a.orderDay)} y2={H-padB} stroke="var(--gold)" strokeWidth="1.8"/>
-           <text x={X(a.orderDay)+6} y={padT+12} fill="var(--gold)" fontSize="11" fontWeight="700">замовити</text></g>
+           <text x={X(a.orderDay)+6} y={padT+15} fill="var(--gold)" fontSize="14" fontWeight="700">замовити</text></g>
       )}
       <circle cx={X(0)} cy={Y(a.stockNow)} r="5" fill="var(--ion)"/>
     </svg>
@@ -865,7 +973,7 @@ function PayPlan({ items, today, onPick, src }){
   if (src === 'old') return (
     <div className="panel pad payplan">
       <div className="eyebrow">Оплата залишків</div>
-      <div style={{color:'var(--mute)',fontSize:13}}>
+      <div style={{color:'var(--mute)',fontSize:15}}>
         Графік оплат і карта беруть дані з вкладки «Контейнери» таблиці, а скрипт ще старої версії.
         Оновіть Apps Script до v2.1 (Deploy → Manage deployments → New version) і натисніть «Синхронізувати».
       </div>
@@ -878,7 +986,7 @@ function PayPlan({ items, today, onPick, src }){
   return (
     <div className="panel pad payplan">
       <div className="eyebrow">Оплата залишків · за {PAY_LEAD} дн до ETA в порту</div>
-      <div style={{color:'var(--mute)',fontSize:13}}>
+      <div style={{color:'var(--mute)',fontSize:15}}>
         До сплати {open.length ? <b style={{color:'var(--ink)'}}>{fmtMoney(sum, 'USD')}</b> : '0'}
         {unknown ? ` + ${unknown} з невідомою сумою` : ''}. «~» — сума оцінена, інвойсу ще немає.
       </div>
@@ -888,8 +996,8 @@ function PayPlan({ items, today, onPick, src }){
           <tr key={r.cont} className={'pp-' + r.st} onClick={() => r.ids.length && onPick(r.ids[0])}>
             <td className="mono">{r.st === 'paid' ? '—' : fmtD(r.due)}<div className="pp-left">{payLeftTxt(r)}</div></td>
             <td className="mono">{r.cont}</td>
-            <td>{r.p.sup}<div style={{color:'var(--mute)',fontSize:12}}>{r.p.inv}</div></td>
-            <td className="hide-s" style={{fontSize:12.5}}>{r.names.length ? r.names.join(' · ') : '—'}</td>
+            <td>{r.p.sup}<div style={{color:'var(--mute)',fontSize:14}}>{r.p.inv}</div></td>
+            <td className="hide-s" style={{fontSize:14.5}}>{r.names.length ? r.names.join(' · ') : '—'}</td>
             <td className="mono">{r.st === 'paid' ? '0' : r.bal === null ? '?' : (r.p.est ? '~' : '') + fmtMoney(r.bal, r.p.cur)}</td>
             <td className="mono hide-s">{fmtD(r.eta)}</td>
           </tr>))}</tbody>
@@ -972,7 +1080,7 @@ function MapView({ items, today, onOpen }){
       [...pols, 'gdansk', 'kyiv'].forEach(k => { const [x,y] = proj(MAP_PORT[k]);
         svg.append('circle').attr('cx',x).attr('cy',y).attr('r',3.5).attr('fill', v('--ink'));
         if (!small || k === 'gdansk') svg.append('text').attr('x', k==='gdansk'||k==='tianjin' ? x-8 : x+8).attr('y', k==='qingdao' ? y+16 : y-6).attr('text-anchor', k==='gdansk'||k==='tianjin' ? 'end' : 'start')
-          .attr('font-size',12).attr('font-weight',600).attr('fill', v('--mute')).text(MAP_PORT_UA[k]); });
+          .attr('font-size',14).attr('font-weight',600).attr('fill', v('--mute')).text(MAP_PORT_UA[k]); });
       const seen = {};
       placed.forEach((p, i) => {
         let [x,y] = proj(p.pos); const k = Math.round(x/12)+'_'+Math.round(y/12); const n = seen[k] = (seen[k]||0)+1; if (n > 1) x += (n-1)*13;
@@ -980,7 +1088,10 @@ function MapView({ items, today, onOpen }){
         const g = svg.append('g').style('cursor','pointer').on('click', () => setSel(s => s === i ? null : i));
         if (sel === i) g.append('circle').attr('cx',x).attr('cy',y).attr('r',14).attr('fill','none').attr('stroke', v('--flare')).attr('stroke-width',2);
         g.append('circle').attr('cx',x).attr('cy',y).attr('r',7).attr('fill', p.guess ? v('--gold') : v('--flare')).attr('stroke', v('--deck')).attr('stroke-width',2);
-        if (!small) g.append('text').attr('x',x+10).attr('y',y-9).attr('font-size',11).attr('font-weight',600).attr('fill', v('--ink')).text(p.cont || p.name.slice(0,18));
+        const lbl = p.cont || p.name.slice(0,18), lk = k + '|' + lbl;
+        if (!small && !seen[lk]) { seen[lk] = 1;
+          g.append('text').attr('x',x+10).attr('y',y-9).attr('font-size',13).attr('font-weight',700).attr('fill', v('--ink'))
+           .attr('stroke', v('--deck')).attr('stroke-width',4).attr('stroke-linejoin','round').attr('paint-order','stroke').text(lbl); }
       });
     };
     draw();
@@ -995,7 +1106,7 @@ function MapView({ items, today, onOpen }){
       <div className="panel pad">
         <div className="eyebrow">Карта вантажів</div>
         <h2 style={{margin:'4px 0 6px'}}>{placed.length ? `${placed.length} поставок у маршруті, ${atSea} у дорозі` : 'Немає поставок у дорозі'}</h2>
-        <div style={{color:'var(--mute)',fontSize:13}}>Положення приблизне: частка шляху за датами відправки й прибуття, основний маршрут через мис Доброї Надії, пунктиром — через Суецький канал, якщо так іде контейнер. Показано поставки з номером контейнера або з етапом «море / порт / авто».</div>
+        <div style={{color:'var(--mute)',fontSize:15}}>Положення приблизне: частка шляху за датами відправки й прибуття, основний маршрут через мис Доброї Надії, пунктиром — через Суецький канал, якщо так іде контейнер. Показано поставки з номером контейнера або з етапом «море / порт / авто».</div>
         <div className="map-wrap" ref={box} style={{marginTop:14}}>
           <svg ref={svgRef}></svg>
           {err && <div style={{position:'absolute',inset:0,display:'grid',placeItems:'center',color:'var(--mute)'}}>{err}</div>}
@@ -1008,7 +1119,7 @@ function MapView({ items, today, onOpen }){
         <table className="map-tbl"><thead><tr><th>Контейнер</th><th>Позиція</th><th>Де зараз</th><th className="hide-s">Відправка</th><th className="hide-s">ETA порт</th><th>На складі</th></tr></thead>
           <tbody>{placed.map((p,i) => (
             <tr key={p.key} className={sel===i?'sel':''} onClick={() => setSel(sel===i?null:i)}>
-              <td className="mono">{p.cont || '—'}</td><td>{p.name}<div style={{color:'var(--mute)',fontSize:12}}>{fmtN(p.qty)}</div></td>
+              <td className="mono">{p.cont || '—'}</td><td>{p.name}<div style={{color:'var(--mute)',fontSize:14}}>{fmtN(p.qty)}</div></td>
               <td>{p.where}<div className="map-bar"><span style={{width:Math.round(Math.min(1,p.pct)*100)+'%'}}></span></div></td>
               <td className="mono hide-s">{fmtD(p.send)}</td><td className="mono hide-s">{fmtD(p.etaPort)}</td><td className="mono">{fmtD(p.wh)}</td>
             </tr>))}</tbody></table>
@@ -1377,7 +1488,7 @@ function App(){
             {meta.schemaOk === false && (
               <div className="panel pad" style={{marginBottom:18,borderColor:'var(--flare)'}}>
                 <div className="eyebrow" style={{color:'var(--flare)'}}>Структура таблиці не збігається</div>
-                <p style={{margin:'10px 0 0',color:'var(--flare)',fontSize:13,lineHeight:1.6}}>
+                <p style={{margin:'10px 0 0',color:'var(--flare)',fontSize:15,lineHeight:1.6}}>
                   {meta.schemaProblem}<br/>
                   Збереження заблоковано, щоб не зіпсувати дані. Перевірте, що скрипт вказує на правильний
                   файл і що шапка таблиці має 21 колонку у форматі A–U.
