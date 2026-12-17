@@ -399,6 +399,18 @@ html[data-theme="light"] .drawer{box-shadow:inset 0 6px 12px -8px rgba(11,22,38,
 .route .transit::after{background:linear-gradient(90deg,var(--ion),transparent)}
 .date-in{min-width:0;font-size:14px}
 @media (max-width:760px){.hud{position:static}.hud-tel .tel{padding:4px 10px}}
+.map-tip{max-width:320px;min-width:240px;padding:10px 12px;max-height:calc(100% - 12px);overflow:hidden}
+.map-tip .tip-where{color:var(--mute);margin:2px 0 6px}
+.tip-list{list-style:none;margin:0;padding:6px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.tip-list li{display:flex;justify-content:space-between;gap:12px;padding:2px 0}
+.tip-list li b{color:var(--ion);white-space:nowrap}
+.tip-dates{margin-top:6px;color:var(--mute)}
+.tip-dates b{color:var(--ink)}
+.tip-note{margin-top:4px;color:var(--dim);font-size:13px}
+.tbl-line{display:flex;justify-content:space-between;gap:14px}
+.tbl-line+.tbl-line{margin-top:4px;padding-top:4px;border-top:1px dashed var(--line)}
+.tbl-line span{color:var(--mute);white-space:nowrap}
+.tip-more{color:var(--mute);font-style:italic}
 </style>
 </head>
 <body>
@@ -1009,10 +1021,12 @@ function PayPlan({ items, today, onPick, src }){
 const LOCAL_ITEMS = ['Колпачек пластик', 'Пляшка Скло  280'];
 const isLocal = name => LOCAL_ITEMS.some(k => String(name||'').indexOf(k) >= 0);
 let LAND_CACHE = null;
-function MapView({ items, today, onOpen }){
-  const box = React.useRef(null), svgRef = React.useRef(null);
+function MapView({ items, today, theme }){
+  const box = React.useRef(null), svgRef = React.useRef(null), tipRef = React.useRef(null);
   const [land, setLand] = useState(LAND_CACHE);
-  const [sel, setSel] = useState(null);
+  const [sel, setSel] = useState(null);       // ключ вибраного відправлення (номер контейнера)
+  const [hov, setHov] = useState(null);       // ключ відправлення під мишею
+  const [pts, setPts] = useState({});         // екранні координати корабликів після малювання
   const [err, setErr] = useState('');
   useEffect(() => {
     if (land) return;
@@ -1020,21 +1034,32 @@ function MapView({ items, today, onOpen }){
       .catch(() => setErr('Не вдалося завантажити контури материків'));
   }, []);
 
+  // рядки MRP → відправлення. Один справжній номер контейнера — одне відправлення (один кораблик);
+  // без номера (або «TBA», «?») кожна поставка окремо.
   const ships = useMemo(() => {
-    const out = [];
+    const by = {}, out = [];
     items.filter(it => !isLocal(it.name)).forEach(it => [1,2,3].forEach(n => {
       const qty = num(it['d'+n+'Qty']), stage = it['d'+n+'Stage'] || '';
       const cont = String(it['d'+n+'Cont']||'').trim().toUpperCase();
-      const doc = DOCS[cont] || null;
-      const send = parseISO(doc && doc.etd || it['d'+n+'Send']), wh = parseISO(it['d'+n+'Date']);
       const isCont = /^[A-Z]{4}\d{7}$/.test(cont);
       const moving = SHIPPED.indexOf(stage) >= 0 && stage !== 'done';
       if (qty <= 0 || stage === 'done' || !(moving || isCont)) return;
-      const polKey = doc ? doc.pol : 'shanghai';
-      const etaPort = parseISO(doc && doc.etaPort);
-      out.push({ via: doc && doc.via, key: it.id+'_'+n, id: it.id, name: it.name, qty, cont, stage, send, wh, etaPort, polKey, guess: !doc, note: doc ? doc.note : '' });
+      const key = isCont ? cont : it.id + '_' + n;
+      let b = by[key];
+      if (!b){ b = by[key] = { key, cont, isCont, doc: DOCS[cont] || null, lines:[], sends:[], whs:[] }; out.push(b); }
+      const send = parseISO(it['d'+n+'Send']), wh = parseISO(it['d'+n+'Date']);
+      if (send) b.sends.push(+send);
+      if (wh) b.whs.push(+wh);
+      b.lines.push({ id: it.id, name: it.name, qty, wh, stage });
     }));
-    return out;
+    return out.map(b => {
+      const doc = b.doc;
+      const send = parseISO(doc && doc.etd) || (b.sends.length ? new Date(Math.min(...b.sends)) : null);
+      const wh = b.whs.length ? new Date(Math.max(...b.whs)) : null;      // контейнер на складі — коли приїде остання позиція
+      const polKey = doc && MAP_PORT[doc.pol] ? doc.pol : 'shanghai';
+      return { key: b.key, cont: b.isCont ? b.cont : '', isCont: b.isCont, lines: b.lines, send, wh, polKey,
+               etaPort: parseISO(doc && doc.etaPort), via: doc ? doc.via : '', guess: !doc, note: doc ? doc.note : '' };
+    });
   }, [items]);
 
   const placed = useMemo(() => {
@@ -1046,18 +1071,21 @@ function MapView({ items, today, onOpen }){
       for (let i = 0; i < seg.length; i++){ if (t <= seg[i]) return d3.geoInterpolate(line[i], line[i+1])(seg[i] ? t/seg[i] : 0); t -= seg[i]; }
       return line[line.length-1];
     };
-    return ships.map(s => {
-      const pol = MAP_PORT[s.polKey] || MAP_PORT.shanghai;
+    const out = ships.map(s => {
+      const pol = MAP_PORT[s.polKey];
       const sea = [pol, ...(s.via==='suez' ? MAP_SEA_SUEZ : MAP_SEA)];
       const full = [...sea, ...MAP_LAND.slice(1)];
-      let pos, where, pct;
+      let pos, where, pct, ahead = null;
       if (!s.send || today < s.send){ pos = pol; pct = 0; where = s.send ? `У порту ${MAP_PORT_UA[s.polKey]}, відправка через ${dayDiff(today, s.send)} дн` : `У порту ${MAP_PORT_UA[s.polKey]}, дата відправки невідома`; }
-      else if (s.etaPort && today < s.etaPort){ pct = (today - s.send)/(s.etaPort - s.send); pos = along(sea, pct); where = `Море, до Гданська ${dayDiff(today, s.etaPort)} дн`; }
-      else if (s.etaPort && s.wh && today < s.wh){ pct = 1; pos = along(MAP_LAND, (today - s.etaPort)/(s.wh - s.etaPort)); where = `Гданськ → склад, ще ${dayDiff(today, s.wh)} дн`; }
-      else if (!s.etaPort && s.wh && today < s.wh){ pct = (today - s.send)/(s.wh - s.send); pos = along(full, pct); where = `У дорозі, на складі через ${dayDiff(today, s.wh)} дн`; }
+      else if (s.etaPort && today < s.etaPort){ pct = (today - s.send)/(s.etaPort - s.send); pos = along(sea, pct); ahead = along(sea, pct + 0.01); where = `Море, до Гданська ${dayDiff(today, s.etaPort)} дн`; }
+      else if (s.etaPort && s.wh && today < s.wh){ pct = 1; const f = (today - s.etaPort)/(s.wh - s.etaPort); pos = along(MAP_LAND, f); ahead = along(MAP_LAND, f + 0.02); where = `Гданськ → склад, ще ${dayDiff(today, s.wh)} дн`; }
+      else if (!s.etaPort && s.wh && today < s.wh){ pct = (today - s.send)/(s.wh - s.send); pos = along(full, pct); ahead = along(full, pct + 0.01); where = `У дорозі, на складі через ${dayDiff(today, s.wh)} дн`; }
+      else if (!s.etaPort && !s.wh){ pct = .05; pos = along(sea, pct); ahead = along(sea, pct + 0.01); where = `Відправлено ${fmtD(s.send)}, дата прибуття невідома`; }
       else { pct = 1; pos = MAP_PORT.kyiv; where = 'Дата прибуття минула — перевірте етап'; }
-      return Object.assign({}, s, { pos, where, pct });
+      return Object.assign({}, s, { pos, where, pct, ahead });
     });
+    const t = b => +(b.wh || b.etaPort) || Infinity;           // за датою на складі; без дат — у кінець списку
+    return out.sort((a, b) => t(a) - t(b));
   }, [ships, today]);
 
   useEffect(() => {
@@ -1067,6 +1095,7 @@ function MapView({ items, today, onOpen }){
       const proj = d3.geoNaturalEarth1().fitExtent([[10,10],[W-10,H-10]], {type:'MultiPoint',coordinates:[[-22,62],[132,-40],[132,62],[-22,-40]]});
       const path = d3.geoPath(proj);
       const svg = d3.select(svgRef.current); svg.selectAll('*').remove();
+      svg.on('click', () => setSel(null));                   // клік по порожній карті закриває підказку
       const cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue(n).trim();
       svg.append('path').attr('d', path(d3.geoGraticule10())).attr('fill','none').attr('stroke', v('--line')).attr('stroke-width',.5);
       svg.append('path').attr('d', path(land)).attr('fill', v('--hull2')).attr('stroke', v('--line2')).attr('stroke-width',.7);
@@ -1079,47 +1108,134 @@ function MapView({ items, today, onOpen }){
       const small = W < 560;
       [...pols, 'gdansk', 'kyiv'].forEach(k => { const [x,y] = proj(MAP_PORT[k]);
         svg.append('circle').attr('cx',x).attr('cy',y).attr('r',3.5).attr('fill', v('--ink'));
-        if (!small || k === 'gdansk') svg.append('text').attr('x', k==='gdansk'||k==='tianjin' ? x-8 : x+8).attr('y', k==='qingdao' ? y+16 : y-6).attr('text-anchor', k==='gdansk'||k==='tianjin' ? 'end' : 'start')
+        const west = k !== 'kyiv';                    // китайські порти й Гданськ підписуємо зліва — праворуч стоять кораблики
+        if (!small || k === 'gdansk') svg.append('text').attr('x', west ? x-8 : x+8).attr('y', k==='gdansk'||k==='kyiv' ? y-6 : y+5).attr('text-anchor', west ? 'end' : 'start')
           .attr('font-size',14).attr('font-weight',600).attr('fill', v('--mute')).text(MAP_PORT_UA[k]); });
-      const seen = {};
-      placed.forEach((p, i) => {
-        let [x,y] = proj(p.pos); const k = Math.round(x/12)+'_'+Math.round(y/12); const n = seen[k] = (seen[k]||0)+1; if (n > 1) x += (n-1)*13;
-        p._x = x; p._y = y;
-        const g = svg.append('g').style('cursor','pointer').on('click', () => setSel(s => s === i ? null : i));
-        if (sel === i) g.append('circle').attr('cx',x).attr('cy',y).attr('r',14).attr('fill','none').attr('stroke', v('--flare')).attr('stroke-width',2);
-        g.append('circle').attr('cx',x).attr('cy',y).attr('r',7).attr('fill', p.guess ? v('--gold') : v('--flare')).attr('stroke', v('--deck')).attr('stroke-width',2);
-        const lbl = p.cont || p.name.slice(0,18), lk = k + '|' + lbl;
-        if (!small && !seen[lk]) { seen[lk] = 1;
-          g.append('text').attr('x',x+10).attr('y',y-9).attr('font-size',13).attr('font-weight',700).attr('fill', v('--ink'))
-           .attr('stroke', v('--deck')).attr('stroke-width',4).attr('stroke-linejoin','round').attr('paint-order','stroke').text(lbl); }
+
+      // контейнеровоз, ніс праворуч: корпус, штабель контейнерів, надбудова на кормі
+      const HULL = 'M-15,1 H15 L10.5,8 H-12 Z';
+      const STACK = [[-9,-5],[-3,-5],[3,-5],[-6,-10],[0,-10]];
+      const taken = [], at = {};
+      const leaders = svg.append('g').style('pointer-events','none');     // лінії під корабликами, не заважають наведенню
+      const hit = r => taken.some(q => r.x0 < q.x1 && r.x1 > q.x0 && r.y0 < q.y1 && r.y1 > q.y0);
+      placed.forEach(p => {
+        let [x0,y0] = proj(p.pos);
+        if (!p.ahead && p.pct === 0) x0 += 22;                     // ще в порту — біля причалу, не на підписі порту
+        const lbl = small ? '' : (p.cont || p.lines[0].name.slice(0,18));
+        const lw = lbl ? (p.lines.length > 1 ? 26 : 20) + lbl.length * 7.6 : 0;
+        x0 = Math.max(20, Math.min(x0, W - 22 - lw));
+        // кілька корабликів в одній точці — ставимо стовпчиком, кожен зі своїм підписом
+        const STEP = 32, box_ = (cx, cy) => ({ x0: cx - 19, x1: cx + 19 + lw, y0: cy - 21, y1: cy + 11 });
+        let x = x0, y = Math.max(24, Math.min(y0, H - 14)), found = false;
+        // шукаємо вільне місце: спершу стовпчиком над/під точкою, потім сусідніми колонками
+        for (let col = 0; col < 6 && !found; col++){
+          const cx = Math.max(20, Math.min(x0 + (col % 2 ? -1 : 1) * Math.ceil(col / 2) * (38 + lw), W - 22 - lw));
+          for (let i = 0; i < 24 && !found; i++){
+            const cy = y0 + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * STEP;
+            if (cy < 24 || cy > H - 14) continue;
+            if (!hit(box_(cx, cy))){ x = cx; y = cy; found = true; }
+          }
+        }
+        taken.push(box_(x, y));
+        at[p.key] = { x, y };
+        const [rx, ry] = proj(p.pos);
+        if (Math.hypot(x - rx, y - ry) > 26){                     // відсунули — тонка лінія до справжнього місця
+          leaders.append('line').attr('x1', rx).attr('y1', ry).attr('x2', x).attr('y2', y).attr('stroke', v('--mute')).attr('stroke-width', 1).attr('stroke-dasharray', '2 2').attr('opacity', .7);
+          leaders.append('circle').attr('cx', rx).attr('cy', ry).attr('r', 2.5).attr('fill', v('--mute'));
+        }
+        let dir = -1;                                             // з Китаю в Європу — переважно на захід
+        if (p.ahead){ const [ax] = proj(p.ahead); if (Math.abs(ax - x0) > .3) dir = ax > x0 ? 1 : -1; }
+        const col = p.guess ? v('--gold') : v('--flare'), edge = v('--deck');
+        const g = svg.append('g').attr('class','ship').attr('data-k', p.key).style('cursor','pointer')
+          .on('click', e => { e.stopPropagation(); setSel(s => s === p.key ? null : p.key); })
+          .on('pointerenter', e => { if (e.pointerType === 'mouse') setHov(p.key); })
+          .on('pointerleave', e => { if (e.pointerType === 'mouse') setHov(h => h === p.key ? null : h); });
+        g.append('circle').attr('cx',x).attr('cy',y).attr('r',19).attr('fill','transparent');   // зручніше навести й натиснути
+        g.append('circle').attr('class','ring').attr('cx',x).attr('cy',y).attr('r',20).attr('fill','none').attr('stroke', col).attr('stroke-width',2).attr('opacity',0);
+        g.append('ellipse').attr('cx',x).attr('cy',y+10).attr('rx',17).attr('ry',2.6).attr('fill', v('--ion')).attr('opacity',.35);
+        const ship = g.append('g').attr('transform', `translate(${x},${y-1}) scale(${dir*1.05},1.05)`);
+        STACK.forEach(([sx,sy]) => ship.append('rect').attr('x',sx).attr('y',sy).attr('width',5.4).attr('height',5).attr('rx',.6).attr('fill', col).attr('stroke', edge).attr('stroke-width',1));
+        ship.append('rect').attr('x',-14).attr('y',-9).attr('width',4).attr('height',10).attr('rx',.8).attr('fill', v('--ink')).attr('stroke', edge).attr('stroke-width',1);
+        ship.append('path').attr('d', HULL).attr('fill', col).attr('stroke', edge).attr('stroke-width',1.4).attr('stroke-linejoin','round');
+        if (p.lines.length > 1){
+          g.append('circle').attr('cx',x+14).attr('cy',y-12).attr('r',7.5).attr('fill', v('--ink')).attr('stroke', edge).attr('stroke-width',1.5);
+          g.append('text').attr('x',x+14).attr('y',y-8.2).attr('text-anchor','middle').attr('font-size',10.5).attr('font-weight',800).attr('fill', edge).text(p.lines.length);
+        }
+        if (lbl) g.append('text').attr('x',x+(p.lines.length > 1 ? 24 : 18)).attr('y',y-6).attr('font-size',13).attr('font-weight',700).attr('fill', v('--ink'))
+           .attr('stroke', edge).attr('stroke-width',4).attr('stroke-linejoin','round').attr('paint-order','stroke').text(lbl);
       });
+      setPts(at);
     };
     draw();
     const ro = new ResizeObserver(draw); ro.observe(box.current);
     return () => ro.disconnect();
-  }, [land, placed, sel]);
+  }, [land, placed, theme]);
 
-  const cur = sel !== null ? placed[sel] : null;
+  // підсвітка вибраного / наведеного кораблика — без перемальовування карти
+  useEffect(() => {
+    if (!svgRef.current || typeof d3 === 'undefined') return;
+    d3.select(svgRef.current).selectAll('g.ship').each(function(){
+      const k = this.getAttribute('data-k');
+      d3.select(this).select('.ring').attr('opacity', k === hov || k === sel ? .9 : 0);
+    });
+  }, [hov, sel, pts]);
+
+  const curK = hov !== null ? hov : sel;
+  const cur = curK !== null ? placed.find(b => b.key === curK) : null;
+  const pt = cur ? pts[cur.key] : null;
+  React.useLayoutEffect(() => {
+    const t = tipRef.current, b = box.current;
+    if (!t || !b || !pt) return;
+    const W = b.clientWidth, H = b.clientHeight;
+    if (W < 560){                                                  // телефон: притискаємо до краю, протилежного кораблику
+      t.style.left = '6px'; t.style.maxWidth = (W - 12) + 'px';
+      const h = t.offsetHeight;
+      t.style.top = (pt.y > H / 2 ? 6 : Math.max(6, H - h - 6)) + 'px';
+      return;
+    }
+    const w = t.offsetWidth, h = t.offsetHeight;
+    let left = pt.x + 26;
+    if (left + w > W - 6) left = pt.x - 26 - w;                  // не влазить праворуч — показуємо зліва
+    let top = pt.y - 30;
+    if (top + h > H - 6) top = pt.y - h + 14;                    // не влазить знизу — піднімаємо над корабликом
+    t.style.left = Math.max(6, Math.min(left, W - w - 6)) + 'px';
+    t.style.top = Math.max(6, Math.min(top, H - h - 6)) + 'px';
+  });
+
+  const nCont = placed.filter(p => p.isCont).length, nOther = placed.length - nCont;
   const atSea = placed.filter(p => p.send && today >= p.send && p.pct < 1).length;
+  const plural = (n, one, few, many) => n % 10 === 1 && n % 100 !== 11 ? one : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20)) ? few : many;
+  const contN = n => plural(n, 'контейнер', 'контейнери', 'контейнерів');
+  const title = !placed.length ? 'Немає поставок у дорозі'
+    : (nCont ? `${nCont} ${contN(nCont)}` : '') + (nCont && nOther ? ' і ' : '') + (nOther ? `${nOther} ${plural(nOther, 'поставка', 'поставки', 'поставок')} без номера контейнера` : '') + ` у маршруті, ${atSea} у дорозі`;
+  const route = p => p.guess ? 'маршрут орієнтовний, від Шанхая' : p.via === 'suez' ? 'через Суецький канал' : 'через мис Доброї Надії';
+  const mouse = e => e.pointerType === 'mouse';
   return (
     <div className="shell">
       <div className="panel pad">
         <div className="eyebrow">Карта вантажів</div>
-        <h2 style={{margin:'4px 0 6px'}}>{placed.length ? `${placed.length} поставок у маршруті, ${atSea} у дорозі` : 'Немає поставок у дорозі'}</h2>
-        <div style={{color:'var(--mute)',fontSize:15}}>Положення приблизне: частка шляху за датами відправки й прибуття, основний маршрут через мис Доброї Надії, пунктиром — через Суецький канал, якщо так іде контейнер. Показано поставки з номером контейнера або з етапом «море / порт / авто».</div>
-        <div className="map-wrap" ref={box} style={{marginTop:14}}>
+        <h2 style={{margin:'4px 0 6px'}}>{title}</h2>
+        <div style={{color:'var(--mute)',fontSize:15}}>Положення приблизне: частка шляху за датами відправки й прибуття, основний маршрут через мис Доброї Надії, пунктиром — через Суецький канал, якщо так іде контейнер (колонка «Маршрут» у вкладці «Контейнери»). Один кораблик — один контейнер; наведіть або натисніть, щоб побачити всі товари в ньому.</div>
+        <div className="map-wrap" ref={box} style={{marginTop:14}} onMouseLeave={() => setHov(null)}>
           <svg ref={svgRef}></svg>
           {err && <div style={{position:'absolute',inset:0,display:'grid',placeItems:'center',color:'var(--mute)'}}>{err}</div>}
-          {cur && cur._x !== undefined && (
-            <div className="map-tip" style={{left:Math.min(cur._x+14, (box.current?box.current.clientWidth:600)-270), top:Math.max(cur._y-80,6)}}>
-              <b>{cur.cont || 'без контейнера'}</b><br/>{cur.name}<br/>{fmtN(cur.qty)} · {cur.where}{cur.note?<><br/><span style={{color:'var(--mute)'}}>{cur.note}</span></>:null}
+          {cur && pt && (
+            <div className="map-tip" ref={tipRef} style={{left:pt.x+26, top:pt.y-30}}>
+              <b className="mono">{cur.cont || 'без номера контейнера'}</b>
+              <div className="tip-where">{cur.where} · {route(cur)}</div>
+              <ul className="tip-list">{cur.lines.slice(0, 8).map((l,j) => <li key={j}><span>{l.name}</span><b className="mono">{fmtN(l.qty)}</b></li>)}
+                {cur.lines.length > 8 && <li className="tip-more">…і ще {cur.lines.length - 8} {plural(cur.lines.length - 8, 'позиція', 'позиції', 'позицій')} — див. таблицю нижче</li>}</ul>
+              <div className="tip-dates">ETA порт <b className="mono">{fmtD(cur.etaPort)}</b> · склад <b className="mono">{fmtD(cur.wh)}</b></div>
+              {cur.note ? <div className="tip-note">{cur.note}</div> : null}
             </div>)}
         </div>
-        <div className="map-legend"><span>— море</span><span>- - авто Гданськ → Київ</span><span style={{color:'var(--flare)'}}>● дані з вкладки «Контейнери»</span><span style={{color:'var(--gold)'}}>● маршрут орієнтовний (від Шанхая)</span></div>
+        <div className="map-legend"><span>— море</span><span>- - авто Гданськ → Київ</span><span style={{color:'var(--flare)'}}>червоний кораблик — дані з вкладки «Контейнери»</span><span style={{color:'var(--gold)'}}>жовтий — маршрут орієнтовний (від Шанхая)</span><span>цифра на кораблику — скільки позицій у контейнері</span></div>
         <table className="map-tbl"><thead><tr><th>Контейнер</th><th>Позиція</th><th>Де зараз</th><th className="hide-s">Відправка</th><th className="hide-s">ETA порт</th><th>На складі</th></tr></thead>
-          <tbody>{placed.map((p,i) => (
-            <tr key={p.key} className={sel===i?'sel':''} onClick={() => setSel(sel===i?null:i)}>
-              <td className="mono">{p.cont || '—'}</td><td>{p.name}<div style={{color:'var(--mute)',fontSize:14}}>{fmtN(p.qty)}</div></td>
+          <tbody>{placed.map(p => (
+            <tr key={p.key} className={sel===p.key?'sel':''} onClick={() => setSel(s => s===p.key?null:p.key)}
+                onPointerEnter={e => { if (mouse(e)) setHov(p.key); }} onPointerLeave={e => { if (mouse(e)) setHov(h => h === p.key ? null : h); }}>
+              <td className="mono">{p.cont || '—'}</td>
+              <td>{p.lines.map((l,j) => <div key={j} className="tbl-line">{l.name}<span className="mono">{fmtN(l.qty)}</span></div>)}</td>
               <td>{p.where}<div className="map-bar"><span style={{width:Math.round(Math.min(1,p.pct)*100)+'%'}}></span></div></td>
               <td className="mono hide-s">{fmtD(p.send)}</td><td className="mono hide-s">{fmtD(p.etaPort)}</td><td className="mono">{fmtD(p.wh)}</td>
             </tr>))}</tbody></table>
@@ -1413,7 +1529,7 @@ function App(){
         </div>
       </div>
 
-      {tab === 'map' ? <MapView items={items} today={today}/> : tab === 'cfg' ? (
+      {tab === 'map' ? <MapView items={items} today={today} theme={cfg.theme}/> : tab === 'cfg' ? (
         <div className="shell sett">
           <div className="panel pad">
             <div className="eyebrow">Підключення</div>
