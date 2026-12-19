@@ -78,6 +78,7 @@ html[data-theme="dark"] .brand img{filter:brightness(2) saturate(.15)}
 .hud-tel{display:flex;gap:18px;flex:1;flex-wrap:wrap;font-size:13.5px;color:var(--mute)}
 .tel b{display:block;color:var(--ink);font-size:15px;letter-spacing:.04em;margin-top:2px}
 .tel .warn{color:var(--gold)}
+.tel .bad{color:var(--flare)}
 .hud-act{display:flex;gap:8px;flex-wrap:wrap}
 .btn-map{background:color-mix(in srgb, var(--ion) 18%, var(--hull));border-color:var(--ion);color:var(--ion);font-weight:600}
 .btn-map.on{background:var(--ion);color:var(--void)}
@@ -458,6 +459,36 @@ const parseStockLabel = (label, now) => {
   if (diff > 366) return { err:'old', d: dt };
   return { d: dt };
 };
+// стан щоденної перевірки скрипта (v2.2 «пульс»): ok | warn | bad | none
+const checkHealth = (h, now, fetchedAt) => {
+  if (!h) return { level:'none', short:'немає даних',
+    long:'Скрипт таблиці старішої версії: не видно, чи працює щоденна перевірка (листи й календар). Оновіть Apps Script до v2.2.' };
+  const at = h.checkAt ? new Date(h.checkAt) : null;
+  const when = at && !isNaN(at) ? at.toLocaleString('uk-UA', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'}) : '';
+  const hours = at && !isNaN(at) ? Math.floor((now - at) / 36e5) : null;
+  const fresh = hours !== null && hours <= (h.staleHours || 26);
+  // стан отримано давно (вкладка відкрита добу, ping не пройшов) — не лякаємо «тригер не спрацював»
+  const oldFetch = fetchedAt && now - fetchedAt > 2 * 36e5 ? Math.floor((now - fetchedAt) / 36e5) : 0;
+  // тригер, створений з іншого облікового запису, веб-застосунку не видно — тоді trigger === false, хоч перевірка йде
+  const noTrig = h.trigger === false;
+  const trigNote = noTrig ? ' Веб-застосунок не бачить тригера: якщо setupNotifications запускали з іншого облікового запису, не запускайте його вдруге з цього — листи прийдуть двічі.' : '';
+  const SETUP = 'Щоденна перевірка (листи й події в календарі) не запущена. У редакторі Apps Script виберіть функцію setupNotifications → Виконати і дозвольте доступ.';
+  if (h.ok === false) return { level:'bad', short:'впала ' + when,
+    long:`Остання перевірка (${when}) впала: ${h.error || 'невідома помилка'}. Нагадування про оплати могли не прийти — подивіться «Виконання» в Apps Script або запустіть diagnose().` + trigNote };
+  if (!at) return noTrig ? { level:'bad', short:'не налаштовано', long: SETUP } : { level:'bad', short:'ще не було',
+    long:'Щоденна перевірка ще жодного разу не виконалась. У редакторі Apps Script запустіть setupNotifications (або diagnose, щоб побачити стан).' };
+  if (!fresh && oldFetch) return { level:'warn', short:'стан не оновлено',
+    long:`Стан щоденної перевірки отримано ${oldFetch} год тому (остання перевірка тоді — ${when}). Натисніть «Синхронізувати», щоб оновити.` };
+  if (!fresh) return noTrig ? { level:'bad', short:'не налаштовано',
+    long:`Перевірки не було ${hours} год (остання — ${when}), і тригера не видно. ` + SETUP + ' Якщо тригер створювали з іншого облікового запису — запустіть setupNotifications саме там.' }
+    : { level:'bad', short:`${when} · ${hours} год тому`,
+    long:`Перевірки не було ${hours} год (остання — ${when}). Тригер не спрацював: перевірте «Тригери» і «Виконання» в Apps Script.` };
+  if (noTrig) return { level:'warn', short:when + ' · тригер не видно',
+    long:`Перевірка працює (остання — ${when}), але веб-застосунок не бачить її тригера: мабуть, setupNotifications запускали з іншого облікового запису. Якщо листи приходять, нічого не робіть; не запускайте setupNotifications ще раз з іншого облікового запису, бо листи прийдуть двічі.` +
+         (h.warn ? ' Попередження останньої перевірки: ' + h.warn : '') };
+  if (h.warn) return { level:'warn', short:when + ' · є попередження', long:'Остання перевірка пройшла з попередженнями: ' + h.warn };
+  return { level:'ok', short:when + ' ✓', long:'' };
+};
 const store = {
   get(k,d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
   set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
@@ -822,7 +853,7 @@ function Horizon({ rows, today, onPick, theme }){
             <text x={padL-14} y={y+16.5} fontSize="14" textAnchor="end"
                   fill={a.state==='gap'||a.state==='now'?'var(--flare)':a.state==='soon'?'var(--gold)':'var(--mute)'}
                   fontWeight={a.state==='gap'?700:400}>{a.state==='gap'?'⚠ ':''}
-              {r.item.name.length > 42 ? r.item.name.slice(0,41)+'…' : r.item.name}
+              {(() => { const m = a.state==='gap' ? 34 : 42; return r.item.name.length > m ? r.item.name.slice(0, m-1)+'…' : r.item.name; })()}
             </text>
             {cells}
             {a.future.map(d => d.day <= days && (
@@ -1453,7 +1484,8 @@ function App(){
   const baseRef = React.useRef(null);                 // рядки таблиці на момент завантаження — для злиття правок
   const itemsRef = React.useRef(items); itemsRef.current = items;   // найсвіжіші позиції (для перевірки після запису)
   const sentRef = React.useRef({});                   // id позиції → рядки, надіслані в записах без підтвердження
-  const loadGen = React.useRef(0);                    // лічильник завантажень: запис не чіпає дані, якщо між ними було завантаження
+  const loadGen = React.useRef(0);
+  const hashRef = React.useRef(null);                 // відбиток вмісту MRP з останнього читання (v2.2)                    // лічильник завантажень: запис не чіпає дані, якщо між ними було завантаження
   const [revision, setRevision] = useState(null);
   const [meta, setMeta] = useState({});
   const [toast, setToast] = useState(null);
@@ -1531,7 +1563,8 @@ function App(){
       baseRef.current = srv;
       setItems(next);
       setRevision(r.revision);
-      setMeta({ at:new Date(), by:r.lastSavedBy, file:r.spreadsheet,
+      hashRef.current = r.hash || null;
+      setMeta({ at:new Date(), by:r.lastSavedBy, file:r.spreadsheet, health: r.health || null, healthAt: Date.now(),
                 schemaOk: r.schemaOk !== false, schemaProblem: r.schemaProblem || '' });
       setDirty(restored);
       if (!restored) store.set(DRAFT_KEY, null);
@@ -1543,18 +1576,37 @@ function App(){
     finally{ setBusy(false); }
   };
 
-  const save = async (opts = {}) => {
+  // стан щоденної перевірки оновлюємо самі: раз на 30 хв і коли вкладку знову відкрили
+  const hasData = !!meta.at;
+  useEffect(() => {
+    if (!hasData || !cfg.url || !cfg.token) return;
+    let last = Date.now();
+    const tick = async () => {
+      last = Date.now();
+      try{
+        const r = await call({ action:'ping' });
+        if (r && r.status === 'success' && r.health) setMeta(m => m.at ? Object.assign({}, m, { health: r.health, healthAt: Date.now() }) : m);
+      }catch(e){ /* немає зв'язку — покажемо «стан не оновлено» */ }
+    };
+    const t = setInterval(() => { if (!document.hidden) tick(); }, 30 * 60000);
+    const onVis = () => { if (!document.hidden && Date.now() - last > 30 * 60000) tick(); };
+    document.addEventListener('visibilitychange', onVis);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', onVis); };
+  }, [hasData, cfg.url, cfg.token]);
+
+  const save = async (opts = {}, busyTry = 0, approved = null) => {
     setSaving(true);
     const snap = itemsRef.current;                       // що саме записуємо (найсвіжіше, і при повторі теж)
     const gen = loadGen.current;
     try{
-      let rows = snap.map(rowFromItem), mg = null, rev = revision;
+      let rows = snap.map(rowFromItem), mg = null, rev = revision, hash = hashRef.current, approvedNow = null;
       // перед записом звіряємо таблицю зі станом на момент завантаження: правки, зроблені
       // прямо в таблиці (іншою людиною чи Claude), не затираємо, а додаємо до ваших
       if (baseRef.current){
         const fresh = await call({ action:'load' });
         if (fresh.status !== 'success') throw new Error(fresh.error || fresh.code);
         const srv = (fresh.rows||[]).filter(row => String(row[0]||'').trim()).map(canonRow);
+        approvedNow = JSON.stringify(srv);                 // цей стан таблиці користувач уже бачив і погодив
         if (JSON.stringify(srv) !== JSON.stringify(baseRef.current)){
           mg = mergeRows(baseRef.current, srv, snap, sentRef.current);
           if (mg.theirs.length || mg.clash.length){
@@ -1563,20 +1615,31 @@ function App(){
             if (mg.theirs.length) msg += `\n\nЦі зміни з таблиці збережу разом з вашими:\n${list(mg.theirs, 10)}`;
             if (mg.clash.length) msg += `\n\nЗверніть увагу (лишаю ваші значення):\n${list(mg.clash, 8)}`;
             msg += '\n\nЗберегти?';
-            if (!confirm(msg)){ setSaving(false); return; }
+            // при автоповторі (таблиця була зайнята) не питаємо вдруге, якщо таблиця відтоді не змінилась
+            if (approved !== approvedNow && !confirm(msg)){ setSaving(false); if (busyTry) say('Збереження скасовано — зміни не записані', true); return; }
           }
           rows = mg.rows.map(row => rowFromItem(itemFromRow(row)));     // числа — числами, як у звичайному записі
         }
-        rev = fresh.revision;
+        rev = fresh.revision; hash = fresh.hash || null;
+        if (fresh.health) setMeta(m => Object.assign({}, m, { health: fresh.health, healthAt: Date.now() }));
       }
       const sentIds = mg ? mg.ids : snap.map(it => it.id);
+      const sentBefore = Object.assign({}, sentRef.current);           // масиви не мутуємо, лише замінюємо — копії досить
       rows.forEach((row, i) => { const id = sentIds[i]; if (id) sentRef.current[id] = [canonRow(row)].concat(sentRef.current[id] || []).slice(0, 3); });
-      const r = await call(Object.assign({ action:'save', rows, revision: rev }, opts));
+      const r = await call(Object.assign({ action:'save', rows, revision: rev }, hash ? { hash } : {}, opts));
+      // сервер точно нічого не записав — ці рядки не вважаємо «надісланими» (інакше повтори витіснять справжні)
+      if (['busy', 'conflict', 'confirm_required', 'schema_mismatch', 'unauthorized', 'bad_json', 'bad_payload', 'too_many_rows'].indexOf(r.code) >= 0) sentRef.current = sentBefore;
       if (r.code === 'conflict'){
         // хтось записав між нашою звіркою і записом — звіряємо ще раз, нічого не затираючи
         setSaving(false);
-        if (confirm(`Таблицю щойно зберіг «${r.changedBy}» (${r.changedAt}).\nЗвірити з його правками і зберегти ще раз?`)) return await save(opts);
+        if (confirm(`Таблицю щойно змінили (${r.changedBy}, ${r.changedAt}).\nЗвірити з цими правками і зберегти ще раз?`)) return await save(opts);
         return;
+      }
+      if (r.code === 'busy' && busyTry < 3){
+        // таблицю тримає щоденна перевірка або інший запис — чекаємо і пробуємо ще раз (зі свіжою звіркою)
+        say('Таблиця зайнята (щоденна перевірка або інший запис) — повторю за 20 с…');
+        await new Promise(res => setTimeout(res, 20000));
+        return await save(opts, busyTry + 1, approvedNow);
       }
       if (r.code === 'confirm_required'){
         setSaving(false);
@@ -1586,6 +1649,7 @@ function App(){
       if (r.status !== 'success') throw new Error(r.error || r.code);
       setRevision(r.revision);
       sentRef.current = {};
+      hashRef.current = null;                            // після запису відбиток візьмемо зі звірки наступного разу
       if (loadGen.current !== gen){                      // поки писали, дані перечитали — їх не чіпаємо, наступне збереження звірить
         say(`${r.message}. Дані перечитано під час запису — перевірте і за потреби синхронізуйте ще раз`);
         return;
@@ -1683,6 +1747,7 @@ function App(){
   }), [rows, leadTime]);
 
   const stale = Math.max(0, dayDiff(parseISO(cfg.stockDate) || today, today));
+  const hc = meta.at ? checkHealth(meta.health, Date.now(), meta.healthAt) : null;   // стан щоденної перевірки скрипта
 
   const runAi = async (item, a) => {
     const open = !aiOpen[item.id];
@@ -1789,6 +1854,7 @@ function App(){
           <div className="tel">Синхронізація<b className="mono">{meta.at ? meta.at.toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'}) : '—'}{revision?` · rev ${revision}`:''}</b></div>
           {meta.file && <div className="tel">Файл<b>{meta.file}</b></div>}
           {dirty && <div className="tel">Стан<b className="warn">є незбережені зміни</b></div>}
+          {hc && <div className="tel" title={hc.long}>Перевірка<b className={hc.level === 'bad' ? 'bad' : hc.level === 'ok' ? '' : 'warn'}>{hc.short}</b></div>}
         </div>
         <div className="hud-act">
           <button className="btn btn-ic" title={theme==='dark'?'Світла тема':'Темна тема'}
@@ -1876,6 +1942,14 @@ function App(){
             </div>
           ) : (
           <>
+            {hc && (hc.level === 'bad' || hc.level === 'warn') && (
+              <div className="panel pad" style={{marginBottom:18,borderColor: hc.level === 'bad' ? 'var(--flare)' : 'var(--gold)'}}>
+                <div className="eyebrow" style={{color: hc.level === 'bad' ? 'var(--flare)' : 'var(--gold)'}}>
+                  {hc.level === 'bad' ? 'Щоденна перевірка не працює' : 'Щоденна перевірка: попередження'}
+                </div>
+                <p style={{margin:'10px 0 0',color: hc.level === 'bad' ? 'var(--flare)' : 'var(--ink)',fontSize:15,lineHeight:1.6}}>{hc.long}</p>
+              </div>
+            )}
             {stockErr && (
               <div className="panel pad" style={{marginBottom:18,borderColor:'var(--flare)'}}>
                 <div className="eyebrow" style={{color:'var(--flare)'}}>{stockErr.why === 'old' || stockErr.why === 'future' ? 'Перевірте дату залишку' : 'Не вдалося прочитати дату залишку'}</div>
