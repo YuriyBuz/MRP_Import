@@ -411,6 +411,15 @@ html[data-theme="light"] .drawer{box-shadow:inset 0 6px 12px -8px rgba(11,22,38,
 .tbl-line+.tbl-line{margin-top:4px;padding-top:4px;border-top:1px dashed var(--line)}
 .tbl-line span{color:var(--mute);white-space:nowrap}
 .tip-more{color:var(--mute);font-style:italic}
+.rim-gap{height:3px;background:linear-gradient(90deg,var(--flare),color-mix(in srgb, var(--flare) 40%, transparent),var(--flare));opacity:1}
+.card-gap{border-color:color-mix(in srgb, var(--flare) 60%, var(--line));box-shadow:var(--raise), 0 0 0 1px color-mix(in srgb, var(--flare) 35%, transparent), 0 0 28px -8px color-mix(in srgb, var(--flare) 45%, transparent)}
+.gap-box{margin:-4px 0 14px;padding:10px 12px;border-radius:10px;border:1px solid var(--flare);color:var(--ink);line-height:1.5;
+  background:linear-gradient(180deg,color-mix(in srgb, var(--flare) 16%, transparent),color-mix(in srgb, var(--flare) 6%, transparent));font-size:14px}
+.gap-box b{color:var(--flare)}
+.gap-h{font-weight:800;color:var(--flare);letter-spacing:.04em;text-transform:uppercase;font-size:13px;margin-bottom:4px}
+.gap-act{margin-top:6px;font-weight:600}
+.tile-alarm{border-color:var(--flare)}
+.tile-alarm .k{color:var(--flare)}
 </style>
 </head>
 <body>
@@ -430,6 +439,25 @@ const addDays = (d,n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n
 const fmtD = d => d ? `${String(d.getDate()).padStart(2,'0')}.${String(d.getMonth()+1).padStart(2,'0')}.${d.getFullYear()}` : '—';
 const fmtN = v => (v===null || v===undefined || !isFinite(v)) ? '—' : Math.round(v).toLocaleString('uk-UA').replace(/,/g,' ');
 const fmtM = v => v===Infinity ? '∞' : (isFinite(v) ? v.toFixed(1) : '—');
+// дата з шапки «Залишок на 14.12.26» / «14.12.2026» / «14/12/2026» → { d } або { err, d? }
+const parseStockLabel = (label, now) => {
+  const s = String(label||'').trim();
+  let y, mo, d, m;
+  if (/^\d{4}-\d{2}-\d{2}T/.test(s)){                       // клітинка-дата прийшла як мітка часу
+    const t = new Date(s); if (isNaN(t)) return { err:'unparsed' };
+    y = t.getFullYear(); mo = t.getMonth() + 1; d = t.getDate();
+  } else if ((m = s.match(/(?<!\d)(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)/))){ y = +m[1]; mo = +m[2]; d = +m[3]; }
+  else if ((m = s.match(/(?<!\d)(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})(?!\d)/))){ d = +m[1]; mo = +m[2]; y = +m[3]; }
+  else if ((m = s.match(/(?<!\d)(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2})(?!\d)/))){ d = +m[1]; mo = +m[2]; y = 2000 + +m[3]; }
+  else return { err:'unparsed' };
+  const dt = new Date(y, mo - 1, d);
+  if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return { err:'unparsed' };
+  // правдоподібність: не з майбутнього і не старше року — інакше краще попередити, ніж рахувати від хибної дати
+  const ref = midnight(now || new Date()), diff = Math.round((ref - dt) / 864e5);
+  if (diff < -1) return { err:'future', d: dt };
+  if (diff > 366) return { err:'old', d: dt };
+  return { d: dt };
+};
 const store = {
   get(k,d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
   set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
@@ -464,6 +492,107 @@ const payFromCell = v => {
 const payToCell = k => k === 'pre' ? 'Передоплата' : k === 'full' ? 'Повна оплата' : '';
 const SHIPPED = ['sea','port','land','done'];
 const PAYS = [ {k:'',t:'—',full:'Без оплати'}, {k:'pre',t:'ПЕРЕД',full:'Передоплата'}, {k:'full',t:'ПОВНА',full:'Повна оплата'} ];
+
+
+/* ================= рядок таблиці ↔ позиція, злиття правок ================= */
+const DRAFT_KEY = 'mrp_draft_v1';
+const newId = () => (self.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'i'+Math.random().toString(36).slice(2);
+const itemFromRow = (row, bk) => ({
+  id: newId(), bk: bk || null,
+  name:String(row[0]||'').trim(), stock:num(row[1]), consumption:num(row[2]),
+  d1Send:row[3]||'',  d1Date:row[4]||'',  d1Qty:num(row[5]),  d1Cont:String(row[6]||''),
+  d1Stage:stageFromCell(row[7]),  d1Pay:payFromCell(row[8]),
+  d2Send:row[9]||'',  d2Date:row[10]||'', d2Qty:num(row[11]), d2Cont:String(row[12]||''),
+  d2Stage:stageFromCell(row[13]), d2Pay:payFromCell(row[14]),
+  d3Send:row[15]||'', d3Date:row[16]||'', d3Qty:num(row[17]), d3Cont:String(row[18]||''),
+  d3Stage:stageFromCell(row[19]), d3Pay:payFromCell(row[20])
+});
+const rowFromItem = i => [
+  i.name, i.stock, i.consumption,
+  i.d1Send, i.d1Date, i.d1Qty, i.d1Cont||'', stageToCell(i.d1Stage), payToCell(i.d1Pay),
+  i.d2Send, i.d2Date, i.d2Qty, i.d2Cont||'', stageToCell(i.d2Stage), payToCell(i.d2Pay),
+  i.d3Send, i.d3Date, i.d3Qty, i.d3Cont||'', stageToCell(i.d3Stage), payToCell(i.d3Pay)
+];
+// єдиний вигляд рядка для порівняння: числа як числа, дати як РРРР-ММ-ДД, решта — обрізаний текст
+const canonRow = row => rowFromItem(itemFromRow(row)).map((v, i) => {
+  const k = i < 3 ? i : 3 + (i - 3) % 6;
+  if (k === 1 || k === 2 || k === 5) return String(num(v));
+  if (k === 3 || k === 4){ const d = parseISO(v); return d ? toISO(d) : String(v ?? '').trim(); }
+  return String(v ?? '').trim();
+});
+const rowKeys = rows => { const seen = {}; return rows.map(r => { const n = String(r[0]||'').trim().toLowerCase(); seen[n] = (seen[n]||0) + 1; return seen[n] > 1 ? n + '#' + seen[n] : n; }); };
+const CELL_NAMES = ['назва','залишок','витрата'].concat(...[1,2,3].map(n => ['відправка','прибуття','кількість','контейнер','етап','оплата'].map(f => `поставка ${n}: ${f}`)));
+const shortV = v => { if (v === '') return '(порожньо)'; const d = /^\d{4}-\d{2}-\d{2}$/.test(v) ? parseISO(v) : null; if (d) return fmtD(d); return v.length > 28 ? v.slice(0, 27) + '…' : v; };
+
+// триточкове злиття: base — як було при завантаженні, srv — як зараз у таблиці, mine — позиції в додатку.
+// Повертає рядки для запису і паралельно ids (позиція в додатку) та keys (ключ рядка в srv або null).
+function mergeRows(base, srv, mine, sent){
+  const bk = rowKeys(base), sk = rowKeys(srv);
+  const B = {}, S = {}, sName = {};
+  base.forEach((r, i) => B[bk[i]] = r);
+  srv.forEach((r, i) => { S[sk[i]] = r; sName[sk[i]] = String(r[0]||'').trim().toLowerCase(); });
+  const out = [], ids = [], keys = [], theirs = [], clash = [], used = {}, claimed = {};
+  const label = r => `«${r[0]}»`;
+  const same = (x, y, from) => x.every((v, i) => i < (from||0) || v === y[i]);
+  const put = (row, id, key) => { out.push(row); ids.push(id || null); keys.push(key || null); };
+  // рядок, якого не було при завантаженні, а тепер він у таблиці (ще ніким не зайнятий)
+  const freshKey = test => sk.find(k => !B[k] && !claimed[k] && test(k));
+  // рядок, який ми вже надсилали для цієї позиції (запис пройшов, а відповідь загубилась)
+  const sentKey = it => { const list = sent && sent[it.id]; return list ? freshKey(k => list.some(r => same(S[k], r))) : null; };
+  const renamedKey = b => {
+    if (!b.slice(1).some(v => v !== '' && v !== '0')) return null;              // порожній рядок — нема за чим упізнати
+    const c = sk.filter(k => !B[k] && !claimed[k] && same(S[k], b, 1));
+    return c.length === 1 ? c[0] : null;
+  };
+  mine.forEach(it => {
+    const m = canonRow(rowFromItem(it));
+    const b = it.bk ? B[it.bk] : null;
+    if (!b){                                                          // нова позиція в додатку
+      const n = String(m[0]||'').trim().toLowerCase();
+      const ks = sentKey(it);
+      const k = ks || (n ? freshKey(k => sName[k] === n) : null);     // уже є в таблиці (запис пройшов, а відповідь загубилась)
+      if (k){
+        claimed[k] = 1;
+        if (!ks && !same(m, S[k])) clash.push(`${label(m)} додали і ви, і в таблиці — лишаю вашу версію`);
+        put(m, it.id, k);
+      } else put(m, it.id, null);
+      return;
+    }
+    used[it.bk] = 1;
+    let key = it.bk, sv = S[it.bk], own = false;
+    if (!sv){                                                         // рядка з колишньою назвою в таблиці вже немає:
+      const n = String(m[0]||'').trim().toLowerCase();
+      const ks = sentKey(it);
+      const k = ks || freshKey(k => same(S[k], m))                    // ваш запис уже пройшов (відповідь загубилась)
+             || (n ? freshKey(k => sName[k] === n) : null)            // рядок з вашою новою назвою
+             || renamedKey(b);                                         // перейменували в таблиці
+      if (k){ claimed[k] = 1; key = k; sv = S[k]; own = !!ks || same(S[k], m); }
+    }
+    if (!sv){
+      if (same(m, b)) theirs.push(`${label(b)} — видалено в таблиці`);
+      else { put(m, it.id, null); clash.push(`${label(m)} видалено в таблиці, але ви її змінили — лишаю вашу версію`); }
+      return;
+    }
+    const bb = own ? sv : b;                                          // у таблиці наш же попередній запис — він і є база
+    put(m.map((mv, i) => {
+      const bv = bb[i], s = sv[i];
+      if (mv === bv){ if (s !== bv) theirs.push(`${label(sv)} · ${CELL_NAMES[i]}: ${shortV(bv)} → ${shortV(s)}`); return s; }
+      if (s === bv || s === mv) return mv;
+      clash.push(`${label(m)} · ${CELL_NAMES[i]}: у таблиці ${shortV(s)}, у вас ${shortV(mv)} — лишаю ваше`);
+      return mv;
+    }), it.id, key);
+  });
+  bk.forEach(k => {                                                   // ви видалили позицію в додатку
+    if (used[k] || !S[k]) return;
+    if (!same(S[k], B[k])){ put(S[k], null, k); clash.push(`${label(S[k])} ви видалили, але в таблиці її змінили — повертаю`); }
+  });
+  sk.forEach(k => { if (!B[k] && !claimed[k]){ put(S[k], null, k); theirs.push(`${label(S[k])} — нова позиція в таблиці`); } });
+  // однакові назви зіставляються за порядком — попереджаємо, щоб звірили
+  const cnt = {};
+  srv.forEach(r => { const n = String(r[0]||'').trim(), l = n.toLowerCase(); if (n) cnt[l] = (cnt[l]||0) + 1;
+    if (cnt[l] === 2) clash.push(`У таблиці кілька рядків «${n}» — вони зіставляються за порядком, звірте їх`); });
+  return { rows: out, ids, keys, theirs, clash };
+}
 
 /* ================= розрахунок ================= */
 const HORIZON = 420;
@@ -515,11 +644,13 @@ function analyze(item, ctx){
   // денна симуляція з нулем як підлогою
   const series = new Array(HORIZON + 1);
   const gaps = [];
+  const def = new Array(HORIZON + 1).fill(0);            // нестача за день
   let s = stockNow, gFrom = null, gQty = 0;
   for (let d = 0; d <= HORIZON; d++){
     if (d > 0) s -= daily;
     for (const del of future) if (del.day === d) s += del.qty;
     if (s < 0){
+      def[d] = -s;
       if (gFrom === null) gFrom = d;
       gQty += -s;
       s = 0;
@@ -544,14 +675,56 @@ function analyze(item, ctx){
   }
   // останній день стабільного покриття → від нього рахуємо замовлення
   const coverUntil = daily > 0 ? lastOk + 1 : null;
-  const beyond = coverUntil !== null && coverUntil > HORIZON;
-  const orderDay = (coverUntil === null || beyond) ? null : coverUntil - lead;
+  // Нестача на день lead або пізніше ще закривається замовленням, зробленим сьогодні.
+  // Тоді замовлення має прийти, коли запас перед цим обнуленням падає нижче мінімуму
+  // (навіть якщо мінімум 0 або далі велика поставка «перекриває» провал).
+  let effCover = coverUntil;
+  if (daily > 0){
+    let late = -1;
+    for (let d = Math.max(1, lead); d <= HORIZON; d++) if (def[d] > 0){ late = d; break; }
+    if (late >= 0){
+      let dip = late; while (dip > 0 && series[dip - 1] < safety) dip--;
+      effCover = Math.min(coverUntil, Math.max(dip, lead));
+    }
+  }
+  const beyond = effCover !== null && effCover > HORIZON;
+  const orderDay = (effCover === null || beyond) ? null : effCover - lead;
 
-  let state = 'ok';
-  if (monthly <= 0) state = 'idle';
-  else if (orderDay !== null && orderDay <= 0) state = 'now';
-  else if (orderDay !== null && orderDay <= 30) state = 'soon';
-  else if (over > 0 && stockNow > over) state = 'over';
+  let orderState = 'ok';
+  if (monthly <= 0) orderState = 'idle';
+  else if (orderDay !== null && orderDay <= 0) orderState = 'now';
+  else if (orderDay !== null && orderDay <= 30) orderState = 'soon';
+  else if (over > 0 && stockNow > over) orderState = 'over';
+
+  // РОЗРИВ: нестача в дні до приходу замовлення, зробленого сьогодні (день lead).
+  // Цього вже не виправити новим замовленням — лише купити на ринку або прискорити поставку.
+  let gapInfo = null;
+  if (monthly > 0){
+    const cut = Math.min(HORIZON, lead - 1);
+    let first = -1, last = -1, days = 0, qty = 0;
+    for (let d = 1; d <= cut; d++) if (def[d] > 0){ if (first < 0) first = d; last = d; days++; qty += def[d]; }
+    if (first >= 0){
+      const gl = gaps.find(g => g.from <= last && g.to >= last);
+      const closes = !gl.open && gl.to < lead;               // відома поставка закриває нестачу раніше за нове замовлення
+      if (!closes && lead - 1 > HORIZON && gl.open){          // плече довше за горизонт — дораховуємо з тим самим темпом
+        days += lead - 1 - HORIZON; qty += daily * (lead - 1 - HORIZON);
+      }
+      const endDay = closes ? gl.to + 1 : lead;
+      // поставки всередині періоду, які нестачу закривають лише частково
+      const partial = future.filter(d => d.day > first && d.day < endDay && !(closes && d.day === endDay)).map(d => addDays(today, d.day));
+      gapInfo = {
+        kind: closes ? 'between' : 'open',
+        from: addDays(today, first), inDays: first, days, qty, partial,
+        now: preGap > 0 && first <= 1,
+        next: closes ? addDays(today, gl.to + 1) : null,
+        known: (!closes && !gl.open) ? addDays(today, gl.to + 1) : null,   // поставка, що закриє нестачу, але пізніше
+        orderBy: closes ? null : addDays(today, lead)
+      };
+    } else if (preGap > 0){
+      gapInfo = { kind:'past', from: today, inDays: 0, days: 0, qty: preGap, partial: [], now: true, next: null, known: null, orderBy: null };
+    }
+  }
+  const state = gapInfo ? 'gap' : orderState;
 
   const slots = {};
   dels.forEach(d => {
@@ -589,13 +762,13 @@ function analyze(item, ctx){
   return {
     monthly, daily, entered, aged, stockNow, safety, over, lead, leadSrc: own ? own.src : "",
     covNow: monthly > 0 ? stockNow / monthly : Infinity,
-    dels, future, slots, flags, state,
+    dels, future, slots, flags, state, orderState, gapInfo,
     series, gaps, firstGap, localBuy, preGap,
     firstZero: firstGap ? firstGap.from : null,
     coverUntil, beyond, orderDay,
     zeroDate: firstGap ? addDays(today, firstGap.from) : null,
     zeroEndDate: (firstGap && !firstGap.open) ? addDays(today, firstGap.to) : null,
-    coverDate: (coverUntil === null || beyond) ? null : addDays(today, coverUntil),
+    coverDate: (effCover === null || beyond) ? null : addDays(today, effCover),
     orderDate: orderDay === null ? null : addDays(today, orderDay),
     stockAt
   };
@@ -647,7 +820,8 @@ function Horizon({ rows, today, onPick, theme }){
         return (
           <g key={r.item.id} style={{cursor:'pointer'}} onClick={() => onPick(r.item.id)}>
             <text x={padL-14} y={y+16.5} fontSize="14" textAnchor="end"
-                  fill={a.state==='now'?'var(--flare)':a.state==='soon'?'var(--gold)':'var(--mute)'}>
+                  fill={a.state==='gap'||a.state==='now'?'var(--flare)':a.state==='soon'?'var(--gold)':'var(--mute)'}
+                  fontWeight={a.state==='gap'?700:400}>{a.state==='gap'?'⚠ ':''}
               {r.item.name.length > 42 ? r.item.name.slice(0,41)+'…' : r.item.name}
             </text>
             {cells}
@@ -820,10 +994,12 @@ function Slot({ n, item, a, onChange }){
 
 /* ================= картка ================= */
 function Card({ item, a, index, theme, onChange, onRemove, chart, ai, onChart, onAi, aiText, aiBusy }){
-  const g = a.state==='now' ? 'g-now' : a.state==='soon' ? 'g-soon' : a.state==='idle' ? 'g-idle' : 'g-ok';
-  const rim = a.state==='now' ? 'rim rim-now' : a.state==='soon' ? 'rim rim-soon' : 'rim';
+  const os = a.orderState;
+  const g = os==='now' ? 'g-now' : os==='soon' ? 'g-soon' : os==='idle' ? 'g-idle' : 'g-ok';
+  const rim = a.state==='gap' ? 'rim rim-gap' : os==='now' ? 'rim rim-now' : os==='soon' ? 'rim rim-soon' : 'rim';
+  const gi = a.gapInfo;
   return (
-    <div className="panel card" id={'item-'+item.id}>
+    <div className={'panel card' + (a.state==='gap' ? ' card-gap' : '')} id={'item-'+item.id}>
       <div className={rim}></div>
       <div className="card-grid">
         <div className="pad">
@@ -832,6 +1008,27 @@ function Card({ item, a, index, theme, onChange, onRemove, chart, ai, onChart, o
             <button className="btn btn-sm no-print" onClick={onRemove} title="Видалити позицію">✕</button>
           </div>
           <input className="name-in" value={item.name} onChange={e => onChange('name', e.target.value)}/>
+          {gi && (
+            <div className="gap-box">
+              <div className="gap-h">⚠ Розрив запасу {gi.now ? 'вже зараз' : `з ${fmtD(gi.from)}`}</div>
+              <div>
+                {gi.kind === 'past'
+                  ? <>За розрахунком запас вичерпано ще до сьогодні (нестача ≈ {fmtN(gi.qty)} шт). Перевірте залишок у таблиці.</>
+                  : <>
+                      {gi.now ? <>Запасу вже немає</> : <>Запас закінчиться <b>{fmtD(gi.from)}</b></>}
+                      {gi.partial.length > 0 && <>; {gi.partial.length > 1 ? 'поставки' : 'поставка'} {gi.partial.map(fmtD).join(', ')} {gi.partial.length > 1 ? 'закривають' : 'закриває'} нестачу лише частково</>}
+                      {gi.kind === 'between'
+                        ? <>, {gi.partial.length ? 'повністю — поставка' : 'наступна поставка'} на складі <b>{fmtD(gi.next)}</b></>
+                        : <>, {gi.known ? <>поставка, що закриє нестачу, буде лише <b>{fmtD(gi.known)}</b></> : gi.partial.length ? <>інших поставок під цей період немає</> : <>поставки під цей період немає</>}, а нове замовлення прийде не раніше <b>{fmtD(gi.orderBy)}</b></>}
+                      {' '}— {gi.partial.length ? 'разом ' : ''}<b>{gi.days} дн</b> без запасу.
+                    </>}
+              </div>
+              {gi.kind !== 'past' && (
+                <div className="gap-act">Купити на ринку <b>≈ {fmtN(gi.qty)} шт</b>{gi.now ? <> терміново</> : <> до <b>{fmtD(gi.from)}</b></>}
+                  {gi.kind === 'between' ? ' або прискорити поставку' : gi.known ? ' або прискорити поставку чи замовити нову' : ' і замовити нову поставку'}</div>
+              )}
+            </div>
+          )}
           <div className="duo">
             <div style={{flex:1}}>
               <span className="lab">Залишок у таблиці</span>
@@ -847,12 +1044,12 @@ function Card({ item, a, index, theme, onChange, onRemove, chart, ai, onChart, o
             {a.aged > 0 && <> · списано {a.aged} дн</>}<br/>
             Покриття: <b>{fmtM(a.covNow)} міс</b>
             {!a.zeroDate && a.coverDate && <> · запасу до {fmtD(a.coverDate)}</>}
-            {a.firstGap && (
+            {a.firstGap && !a.gapInfo && (
               <><br/>Свій запас закінчується <b style={{color:'var(--flare)'}}>{fmtD(a.zeroDate)}</b>
                 {a.firstGap.open
                   ? <> — поставки під цей період ще немає<br/>Закрити новим замовленням до <b style={{color:'var(--gold)'}}>{a.orderDate?fmtD(a.orderDate):'—'}</b></>
-                  : <> — поставка {fmtD(addDays(a.zeroEndDate,1))}
-                      <br/>Закупівля на ринку: <b style={{color:'var(--gold)'}}>≈ {fmtN(a.firstGap.qty)} шт</b> за {a.firstGap.to - a.firstGap.from + 1} дн
+                  : <> — поставка лише {fmtD(addDays(a.zeroEndDate,1))}
+                      <br/>Закрити новим замовленням до <b style={{color:'var(--gold)'}}>{a.orderDate?fmtD(a.orderDate):'—'}</b> або прискорити поставку (інакше ≈ {fmtN(a.firstGap.qty)} шт на ринку за {a.firstGap.to - a.firstGap.from + 1} дн)
                     </>}
               </>
             )}
@@ -869,17 +1066,17 @@ function Card({ item, a, index, theme, onChange, onRemove, chart, ai, onChart, o
         <div className="pad cell gate">
           <span className="cap">Замовити до{a.leadSrc ? ` · ${a.leadSrc}, ${a.lead} дн` : ''}</span>
           <span className={'when '+g}>
-            {a.state==='idle' ? '—' : a.beyond ? 'не треба' : a.orderDate ? (a.orderDay <= 0 ? 'ВЖЕ' : fmtD(a.orderDate)) : '—'}
+            {os==='idle' ? '—' : a.beyond ? 'не треба' : a.orderDate ? (a.orderDay <= 0 ? 'ВЖЕ' : fmtD(a.orderDate)) : '—'}
           </span>
           <span className="sub">
-            {a.state==='idle' ? 'немає витрати' :
+            {os==='idle' ? 'немає витрати' :
              a.beyond ? 'вистачає за горизонтом' :
              a.orderDay === null ? '' :
-             a.orderDay <= 0 ? `прострочено на ${-a.orderDay} дн` : `через ${a.orderDay} дн`}
+             a.orderDay === 0 ? 'сьогодні' : a.orderDay < 0 ? `прострочено на ${-a.orderDay} дн` : `через ${a.orderDay} дн`}
           </span>
           {a.coverUntil !== null && a.coverUntil <= 0
             ? <span className="sub" style={{marginTop:6,color:'var(--flare)'}}>мінімальний запас<br/>уже пробито</span>
-            : a.coverDate && <span className="sub" style={{marginTop:6}}>запас тримається<br/>до {fmtD(a.coverDate)}</span>}
+            : a.coverDate && !a.gapInfo && <span className="sub" style={{marginTop:6}}>запас тримається<br/>до {fmtD(a.coverDate)}</span>}
         </div>
 
         <Slot n={1} item={item} a={a} onChange={onChange}/>
@@ -1252,6 +1449,11 @@ function App(){
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [stockErr, setStockErr] = useState(null);    // шапка «Залишок на …» без дати або з неправдоподібною датою
+  const baseRef = React.useRef(null);                 // рядки таблиці на момент завантаження — для злиття правок
+  const itemsRef = React.useRef(items); itemsRef.current = items;   // найсвіжіші позиції (для перевірки після запису)
+  const sentRef = React.useRef({});                   // id позиції → рядки, надіслані в записах без підтвердження
+  const loadGen = React.useRef(0);                    // лічильник завантажень: запис не чіпає дані, якщо між ними було завантаження
   const [revision, setRevision] = useState(null);
   const [meta, setMeta] = useState({});
   const [toast, setToast] = useState(null);
@@ -1276,6 +1478,12 @@ function App(){
     const t = setInterval(() => setToday(midnight(new Date())), 3600000);
     return () => clearInterval(t);
   }, []);
+  // незбережені правки тримаємо чернеткою в браузері
+  useEffect(() => {
+    if (!dirty || !baseRef.current) return;
+    const t = setTimeout(() => store.set(DRAFT_KEY, { at: Date.now(), url: cfg.url, items, base: baseRef.current, sent: sentRef.current }), 600);
+    return () => clearTimeout(t);
+  }, [items, dirty]);
   useEffect(() => {
     const warn = e => { if (dirty){ e.preventDefault(); e.returnValue = ''; } };
     window.addEventListener('beforeunload', warn);
@@ -1304,24 +1512,32 @@ function App(){
       const r = await call({ action:'load' });
       if (r.status !== 'success') throw new Error(r.error || r.code);
       setDocsSrc(setDocs(r.containers));
-      setItems((r.rows||[]).filter(row => String(row[0]||'').trim()).map(row => ({
-        id:(self.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'i'+Math.random().toString(36).slice(2),
-        name:String(row[0]).trim(), stock:num(row[1]), consumption:num(row[2]),
-        d1Send:row[3]||'',  d1Date:row[4]||'',  d1Qty:num(row[5]),  d1Cont:String(row[6]||''),
-        d1Stage:stageFromCell(row[7]),  d1Pay:payFromCell(row[8]),
-        d2Send:row[9]||'',  d2Date:row[10]||'', d2Qty:num(row[11]), d2Cont:String(row[12]||''),
-        d2Stage:stageFromCell(row[13]), d2Pay:payFromCell(row[14]),
-        d3Send:row[15]||'', d3Date:row[16]||'', d3Qty:num(row[17]), d3Cont:String(row[18]||''),
-        d3Stage:stageFromCell(row[19]), d3Pay:payFromCell(row[20])
-      })));
+      const srv = (r.rows||[]).filter(row => String(row[0]||'').trim()).map(canonRow);
+      const keys = rowKeys(srv);
+      let next = srv.map((row, i) => itemFromRow(row, keys[i])), restored = false;
+      // незбережені правки з минулого разу (закрили вкладку, впав інтернет)
+      const draft = store.get(DRAFT_KEY, null);
+      if (draft && draft.items && draft.base && silent && draft.url === cfg.url){
+        const when = new Date(draft.at).toLocaleString('uk-UA', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'});
+        if (confirm(`Знайдено незбережені зміни від ${when}. Відновити їх?\n\n(Правки, які за цей час зробили в таблиці, теж збережуться.)`)){
+          const mg = mergeRows(draft.base, srv, draft.items, draft.sent);
+          next = mg.rows.map((row, i) => Object.assign(itemFromRow(row, mg.keys[i]), mg.ids[i] ? { id: mg.ids[i] } : {}));
+          restored = true;
+          if (mg.clash.length) alert('Під час відновлення є розбіжності (лишаю ваші значення):\n\n' + mg.clash.slice(0, 12).join('\n'));
+        } else store.set(DRAFT_KEY, null);
+      }
+      loadGen.current++;
+      sentRef.current = restored && draft.sent ? draft.sent : {};
+      baseRef.current = srv;
+      setItems(next);
       setRevision(r.revision);
       setMeta({ at:new Date(), by:r.lastSavedBy, file:r.spreadsheet,
                 schemaOk: r.schemaOk !== false, schemaProblem: r.schemaProblem || '' });
-      setDirty(false);
-      if (r.stockLabel){
-        const m = String(r.stockLabel).match(/(\d{2})\.(\d{2})\.(\d{4})/);
-        if (m) setCfg(c => Object.assign({}, c, { stockDate:`${m[3]}-${m[2]}-${m[1]}` }));
-      }
+      setDirty(restored);
+      if (!restored) store.set(DRAFT_KEY, null);
+      const ps = String(r.stockLabel||'').trim() ? parseStockLabel(r.stockLabel) : { err:'empty' };
+      if (ps.d && !ps.err){ setCfg(c => Object.assign({}, c, { stockDate: toISO(ps.d) })); setStockErr(null); }
+      else setStockErr({ label: String(r.stockLabel||''), why: ps.err, d: ps.d || null });
       if (!silent) say('Дані завантажено');
     }catch(e){ say('Не завантажено: ' + e.message, true); }
     finally{ setBusy(false); }
@@ -1329,27 +1545,81 @@ function App(){
 
   const save = async (opts = {}) => {
     setSaving(true);
+    const snap = itemsRef.current;                       // що саме записуємо (найсвіжіше, і при повторі теж)
+    const gen = loadGen.current;
     try{
-      const rows = items.map(i => [
-        i.name, i.stock, i.consumption,
-        i.d1Send, i.d1Date, i.d1Qty, i.d1Cont||'', stageToCell(i.d1Stage), payToCell(i.d1Pay),
-        i.d2Send, i.d2Date, i.d2Qty, i.d2Cont||'', stageToCell(i.d2Stage), payToCell(i.d2Pay),
-        i.d3Send, i.d3Date, i.d3Qty, i.d3Cont||'', stageToCell(i.d3Stage), payToCell(i.d3Pay)
-      ]);
-      const r = await call(Object.assign({ action:'save', rows, revision }, opts));
+      let rows = snap.map(rowFromItem), mg = null, rev = revision;
+      // перед записом звіряємо таблицю зі станом на момент завантаження: правки, зроблені
+      // прямо в таблиці (іншою людиною чи Claude), не затираємо, а додаємо до ваших
+      if (baseRef.current){
+        const fresh = await call({ action:'load' });
+        if (fresh.status !== 'success') throw new Error(fresh.error || fresh.code);
+        const srv = (fresh.rows||[]).filter(row => String(row[0]||'').trim()).map(canonRow);
+        if (JSON.stringify(srv) !== JSON.stringify(baseRef.current)){
+          mg = mergeRows(baseRef.current, srv, snap, sentRef.current);
+          if (mg.theirs.length || mg.clash.length){
+            const list = (arr, n) => arr.slice(0, n).map(x => '• ' + x).join('\n') + (arr.length > n ? `\n… і ще ${arr.length - n}` : '');
+            let msg = 'Поки ви працювали, таблицю змінили.';
+            if (mg.theirs.length) msg += `\n\nЦі зміни з таблиці збережу разом з вашими:\n${list(mg.theirs, 10)}`;
+            if (mg.clash.length) msg += `\n\nЗверніть увагу (лишаю ваші значення):\n${list(mg.clash, 8)}`;
+            msg += '\n\nЗберегти?';
+            if (!confirm(msg)){ setSaving(false); return; }
+          }
+          rows = mg.rows.map(row => rowFromItem(itemFromRow(row)));     // числа — числами, як у звичайному записі
+        }
+        rev = fresh.revision;
+      }
+      const sentIds = mg ? mg.ids : snap.map(it => it.id);
+      rows.forEach((row, i) => { const id = sentIds[i]; if (id) sentRef.current[id] = [canonRow(row)].concat(sentRef.current[id] || []).slice(0, 3); });
+      const r = await call(Object.assign({ action:'save', rows, revision: rev }, opts));
       if (r.code === 'conflict'){
+        // хтось записав між нашою звіркою і записом — звіряємо ще раз, нічого не затираючи
         setSaving(false);
-        if (confirm(`Таблицю змінив «${r.changedBy}» (${r.changedAt}).\nПерезаписати його правки вашими?`))
-          return save(Object.assign({}, opts, { overwrite:true }));
+        if (confirm(`Таблицю щойно зберіг «${r.changedBy}» (${r.changedAt}).\nЗвірити з його правками і зберегти ще раз?`)) return await save(opts);
         return;
       }
       if (r.code === 'confirm_required'){
         setSaving(false);
-        if (confirm(r.error + '\n\nПродовжити?')) return save(Object.assign({}, opts, { confirmDelete:true }));
+        if (confirm(r.error + '\n\nПродовжити?')) return await save(Object.assign({}, opts, { confirmDelete:true }));
         return;
       }
       if (r.status !== 'success') throw new Error(r.error || r.code);
-      setRevision(r.revision); setDirty(false);
+      setRevision(r.revision);
+      sentRef.current = {};
+      if (loadGen.current !== gen){                      // поки писали, дані перечитали — їх не чіпаємо, наступне збереження звірить
+        say(`${r.message}. Дані перечитано під час запису — перевірте і за потреби синхронізуйте ще раз`);
+        return;
+      }
+      // записане стає новою базою злиття; правки, зроблені під час запису, лишаються поверх неї
+      const saved = rows.map(canonRow), sk = rowKeys(saved);
+      const outIds = mg ? mg.ids : snap.map(it => it.id);
+      const at = {}, before = {};
+      outIds.forEach((id, i) => { if (id) at[id] = i; });
+      snap.forEach(it => { before[it.id] = it; });
+      baseRef.current = saved.filter(row => row[0]);
+      const later = itemsRef.current !== snap;
+      setItems(prev => {
+        const res = [];
+        prev.forEach(cur => {
+          const i = at[cur.id], was = before[cur.id];
+          if (i === undefined){
+            if (was && cur === was) return;                        // злиття прибрало (видалено в таблиці)
+            res.push(was ? Object.assign({}, cur, { bk: null }) : cur);
+            return;
+          }
+          let row = saved[i];
+          if (cur !== was){                                        // змінили під час запису — ваші клітинки поверх записаного
+            const c = canonRow(rowFromItem(cur)), w = canonRow(rowFromItem(was));
+            row = c.map((v, j) => v !== w[j] ? v : row[j]);
+          }
+          res.push(Object.assign(itemFromRow(row, saved[i][0] ? sk[i] : null), { id: cur.id }));
+        });
+        saved.forEach((row, i) => { if (!outIds[i]) res.push(itemFromRow(row, row[0] ? sk[i] : null)); });   // рядки з таблиці
+        return res;
+      });
+      if (later){ say(`${r.message}. Зміни, внесені під час запису, ще не збережені`); return; }
+      store.set(DRAFT_KEY, null);
+      setDirty(false);
       say(`${r.message}. Резервна копія: ${r.backup}`);
     }catch(e){ say('Не збережено: ' + e.message, true); }
     finally{ setSaving(false); }
@@ -1385,13 +1655,15 @@ function App(){
   const view = useMemo(() => {
     let r = rows.slice();
     if (q.trim()) r = r.filter(x => x.item.name.toLowerCase().includes(q.trim().toLowerCase()));
-    if (filter === 'now')   r = r.filter(x => x.a.state === 'now');
-    if (filter === 'risk')  r = r.filter(x => x.a.state === 'now' || x.a.state === 'soon');
+    if (filter === 'gap')   r = r.filter(x => x.a.state === 'gap');
+    if (filter === 'now')   r = r.filter(x => x.a.orderState === 'now');
+    if (filter === 'risk')  r = r.filter(x => x.a.state === 'gap' || x.a.orderState === 'now' || x.a.orderState === 'soon');
     if (filter === 'zero')  r = r.filter(x => x.a.firstZero !== null);
-    if (filter === 'over')  r = r.filter(x => x.a.state === 'over');
+    if (filter === 'over')  r = r.filter(x => x.a.orderState === 'over');
     if (filter === 'flags') r = r.filter(x => x.a.flags.some(f => !f.soft));
     if (filter === 'unpaid') r = r.filter(x => x.a.dels.some(d => d.qty>0 && d.stage && d.stage!=='done' && !d.pay));
-    const key = x => x.a.orderDay === null ? 99999 : x.a.orderDay;
+    // спершу розриви (за датою початку), далі за датою замовлення
+    const key = x => x.a.gapInfo ? -100000 + x.a.gapInfo.inDays : x.a.orderDay === null ? 99999 : x.a.orderDay;
     if (sort === 'urgency') r.sort((x,y) => key(x) - key(y));
     if (sort === 'cover')   r.sort((x,y) => (x.a.covNow===Infinity?9e9:x.a.covNow) - (y.a.covNow===Infinity?9e9:y.a.covNow));
     if (sort === 'name')    r.sort((x,y) => x.item.name.localeCompare(y.item.name,'uk'));
@@ -1400,9 +1672,9 @@ function App(){
 
   const stat = useMemo(() => ({
     total: rows.length,
-    now: rows.filter(r => r.a.state === 'now').length,
-    soon: rows.filter(r => r.a.state === 'soon').length,
-    gaps: rows.filter(r => r.a.firstGap && r.a.firstGap.from <= leadTime).length,
+    now: rows.filter(r => r.a.orderState === 'now').length,
+    soon: rows.filter(r => r.a.orderState === 'soon').length,
+    gaps: rows.filter(r => r.a.state === 'gap').length,
     transit: rows.reduce((s,r) => s + r.a.future.filter(d => d.confirmed).length, 0),
     planned: rows.reduce((s,r) => s + r.a.future.filter(d => !d.confirmed).length, 0),
     unpaid: rows.reduce((s,r) => s + r.a.dels.filter(d => d.qty>0 && d.stage && d.stage!=='done' && !d.pay).length, 0),
@@ -1442,7 +1714,10 @@ function App(){
 Позиція "${item.name}"
 - розрахунковий залишок сьогодні: ${fmtN(a.stockNow)} шт (${fmtM(a.covNow)} міс)
 - витрата: ${fmtN(a.monthly)} шт/міс
-- свій запас закінчується: ${a.zeroDate ? fmtD(a.zeroDate) : 'немає розриву в горизонті'}${a.firstGap ? `, розрив ${a.firstGap.to - a.firstGap.from + 1} дн, добір на внутрішньому ринку ≈ ${fmtN(a.firstGap.qty)} шт` : ''}
+- свій запас закінчується: ${a.gapInfo && a.gapInfo.now ? 'вже закінчився' : a.zeroDate ? fmtD(a.zeroDate) : 'немає розриву в горизонті'}${!a.gapInfo ? (a.firstGap ? `, цю нестачу ще можна закрити замовленням до ${a.orderDate ? fmtD(a.orderDate) : '—'}` : '')
+  : a.gapInfo.kind === 'past' ? `; за розрахунком запас вичерпано ще до сьогодні, нестача ≈ ${fmtN(a.gapInfo.qty)} шт — перевірити залишок`
+  : a.gapInfo.kind === 'between' ? `; до поставки ${fmtD(a.gapInfo.next)} разом ${a.gapInfo.days} дн без запасу — купити на внутрішньому ринку ≈ ${fmtN(a.gapInfo.qty)} шт або прискорити поставку`
+  : `; до приходу нового замовлення (${fmtD(a.gapInfo.orderBy)}) разом ${a.gapInfo.days} дн без запасу — купити на внутрішньому ринку ≈ ${fmtN(a.gapInfo.qty)} шт`}
 - запасу вистачає до: ${a.coverDate ? fmtD(a.coverDate) : 'за горизонтом'}
 - розрахункова дата замовлення: ${a.orderDate ? fmtD(a.orderDate) : 'не потрібно'}
 - статуси поставок: ${stages}
@@ -1521,8 +1796,8 @@ function App(){
             {theme==='dark' ? '☀' : '☾'}
           </button>
           <button className={'btn btn-map'+(tab==='map'?' on':'')} onClick={() => setTab(tab==='map'?'deck':'map')}>{tab==='map'?'← До палуби':'🗺 Карта вантажів'}</button>
-          <button className="btn" onClick={() => load(false)} disabled={busy}>{busy?'Читаю…':'Синхронізувати'}</button>
-          <button className="btn btn-key" onClick={() => save()} disabled={saving || !items.length || meta.schemaOk === false}>{saving?'Пишу…':'Зберегти'}</button>
+          <button className="btn" onClick={() => load(false)} disabled={busy || saving}>{busy?'Читаю…':'Синхронізувати'}</button>
+          <button className="btn btn-key" onClick={() => save()} disabled={saving || busy || !items.length || meta.schemaOk === false}>{saving?'Пишу…':'Зберегти'}</button>
           <button className="btn" onClick={addItem}>+ Позиція</button>
           <button className="btn" onClick={exportPdf}>PDF</button>
           <button className="btn" onClick={() => setTab(tab==='cfg'?'deck':'cfg')}>{tab==='cfg'?'До палуби':'Налаштування'}</button>
@@ -1601,6 +1876,19 @@ function App(){
             </div>
           ) : (
           <>
+            {stockErr && (
+              <div className="panel pad" style={{marginBottom:18,borderColor:'var(--flare)'}}>
+                <div className="eyebrow" style={{color:'var(--flare)'}}>{stockErr.why === 'old' || stockErr.why === 'future' ? 'Перевірте дату залишку' : 'Не вдалося прочитати дату залишку'}</div>
+                <p style={{margin:'10px 0 0',color:'var(--flare)',fontSize:15,lineHeight:1.6}}>
+                  {stockErr.why === 'empty' ? <>У шапці колонки B таблиці немає дати залишку.</>
+                   : stockErr.why === 'old' ? <>У шапці колонки B написано «{stockErr.label}» — це {fmtD(stockErr.d)}, понад рік тому. Можливо, помилка в році?</>
+                   : stockErr.why === 'future' ? <>У шапці колонки B написано «{stockErr.label}» — це {fmtD(stockErr.d)}, дата з майбутнього.</>
+                   : <>У таблиці в шапці колонки B написано «{stockErr.label}», дату звідти не розпізнано.</>}{' '}
+                  Розрахунок зараз іде від дати з налаштувань — <b>{fmtD(parseISO(cfg.stockDate))}</b>, і вона може бути хибною.
+                  Впишіть у шапку дату на кшталт «Залишок на 14.12.2026» і натисніть «Синхронізувати».
+                </p>
+              </div>
+            )}
             {meta.schemaOk === false && (
               <div className="panel pad" style={{marginBottom:18,borderColor:'var(--flare)'}}>
                 <div className="eyebrow" style={{color:'var(--flare)'}}>Структура таблиці не збігається</div>
@@ -1632,7 +1920,7 @@ function App(){
               <div className="panel tile"><div className="k">Замовляти зараз</div><div className="v v-now">{stat.now}</div><div className="s">дата замовлення минула</div></div>
               <div className="panel tile"><div className="k">Ризик ≤ 30 днів</div><div className="v v-soon">{stat.soon}</div><div className="s">готувати заявку</div></div>
               <div className="panel tile"><div className="k">Відвантажено</div><div className="v v-ion">{stat.transit}</div><div className="s">+{stat.planned} ще не в дорозі</div></div>
-              <div className="panel tile"><div className="k">Купувати на ринку</div><div className="v" style={{color:stat.gaps?'var(--flare)':'var(--dim)'}}>{stat.gaps}</div><div className="s">розрив у межах плеча</div></div>
+              <div className={'panel tile' + (stat.gaps ? ' tile-alarm' : '')} style={{cursor:stat.gaps?'pointer':''}} onClick={() => stat.gaps && setFilter('gap')}><div className="k">Розрив запасу</div><div className="v" style={{color:stat.gaps?'var(--flare)':'var(--dim)'}}>{stat.gaps}</div><div className="s">купувати на ринку або прискорити</div></div>
               <div className="panel tile"><div className="k">Без оплати</div><div className="v" style={{color:stat.unpaid?'var(--gold)':'var(--dim)'}}>{stat.unpaid}</div><div className="s">замовлень не оплачено</div></div>
               <div className="panel tile"><div className="k">Питання до даних</div><div className="v" style={{color:stat.flags?'var(--gold)':'var(--dim)'}}>{stat.flags}</div><div className="s">{stat.noStage?`+${stat.noStage} без етапу`:'перевірити рядки'}</div></div>
             </div>
@@ -1643,9 +1931,10 @@ function App(){
               <input className="field search" placeholder="Пошук позиції" value={q} onChange={e => setQ(e.target.value)}/>
               <select className="field" value={filter} onChange={e => setFilter(e.target.value)}>
                 <option value="all">Усі позиції</option>
+                <option value="gap">Розрив запасу</option>
                 <option value="now">Замовляти зараз</option>
                 <option value="risk">Ризик ≤ 30 днів</option>
-                <option value="zero">Потрібна закупівля на ринку</option>
+                <option value="zero">Запас обнулиться (у горизонті)</option>
                 <option value="unpaid">Не оплачені</option>
                 <option value="over">Оверсток</option>
                 <option value="flags">Питання до даних</option>
