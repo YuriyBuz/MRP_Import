@@ -80,6 +80,21 @@ html[data-theme="dark"] .brand img{filter:brightness(2) saturate(.15)}
 .tel .warn{color:var(--gold)}
 .tel .bad{color:var(--flare)}
 .hud-act{display:flex;gap:8px;flex-wrap:wrap}
+html{scroll-padding-top:calc(var(--hud-h, 0px) + 12px)}
+.hud-kpi{display:flex;gap:8px;flex-wrap:wrap;order:4;flex:1 1 100%}
+.kpi{display:flex;align-items:baseline;gap:8px;padding:5px 12px;border-radius:10px;background:var(--deck);border:1px solid var(--line);
+     box-shadow:var(--well);color:var(--mute);font-size:12.5px;letter-spacing:.04em;white-space:nowrap;cursor:pointer}
+.kpi:disabled{cursor:default;opacity:1}
+.kpi:not(:disabled):hover{border-color:var(--ion)}
+.kpi.on{border-color:var(--ion);background:var(--ion-soft)}
+.kpi.alarm{border-color:var(--flare)}.kpi.alarm .kpi-k{color:var(--flare)}
+.kpi-v{font-size:17px;font-weight:700;color:var(--ink);font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.kpi-v small{font-size:12px;font-weight:500;color:var(--mute)}
+.kpi-v.v-ion{color:var(--ion)}.kpi-v.v-now{color:var(--flare)}.kpi-v.v-soon{color:var(--gold)}.kpi-v.v-dim{color:var(--dim)}
+.fold-sum{color:var(--mute);font-size:15px;margin-top:4px}
+.print-only{display:none !important}
+body.printing .tiles.print-only{display:grid !important}
+@media(max-width:760px){.kpi{padding:4px 9px}.kpi-v{font-size:15px}}
 .btn-map{background:color-mix(in srgb, var(--ion) 18%, var(--hull));border-color:var(--ion);color:var(--ion);font-weight:600}
 .btn-map.on{background:var(--ion);color:var(--void)}
 .map-wrap{position:relative;height:clamp(340px,58vh,680px);border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--deck)}
@@ -1228,7 +1243,7 @@ function PayLine({ pi }){
     </div>
   );
 }
-function PayPlan({ items, today, onPick, src }){
+function PayPlan({ items, today, onPick, src, open: isOpen, setOpen }){
   const rows = useMemo(() => {
     const by = {};
     Object.keys(DOCS).forEach(k => { if (DOCS[k].pay) by[k] = { names: [], ids: [], full: true, seen: false, done: true }; });
@@ -1259,14 +1274,23 @@ function PayPlan({ items, today, onPick, src }){
   const open = rows.filter(r => r.st !== 'paid');
   const sum = open.filter(r => r.bal !== null).reduce((s, r) => s + r.bal, 0);
   const unknown = open.filter(r => r.bal === null).length;
+  const late = open.filter(r => r.st === 'late').length, next = open.find(r => r.st !== 'late' && r.due);
   return (
-    <div className="panel pad payplan">
-      <div className="eyebrow">Оплата залишків · за {PAY_LEAD} дн до ETA в порту</div>
-      <div style={{color:'var(--mute)',fontSize:15}}>
-        До сплати {open.length ? <b style={{color:'var(--ink)'}}>{fmtMoney(sum, 'USD')}</b> : '0'}
-        {unknown ? ` + ${unknown} з невідомою сумою` : ''}. «~» — сума оцінена, інвойсу ще немає.
+    <div className="panel pad payplan" id="payplan">
+      <div className="cost-head">
+        <div>
+          <div className="eyebrow">Оплата залишків · за {PAY_LEAD} дн до ETA в порту</div>
+          <div style={{color:'var(--mute)',fontSize:15,marginTop:4}}>
+            До сплати {open.length ? <b style={{color:'var(--ink)'}}>{fmtMoney(sum, 'USD')}</b> : '0'}
+            {unknown ? ` + ${unknown} з невідомою сумою` : ''}
+            {late ? <> · <b style={{color:'var(--flare)'}}>прострочено: {late}</b></> : null}
+            {!isOpen && next ? <> · найближча до <b className="mono" style={{color:'var(--ink)'}}>{fmtD(next.due)}</b> — {next.cont}, {next.bal === null ? '?' : (next.p.est ? '~' : '') + fmtMoney(next.bal, next.p.cur)}</> : null}
+            {isOpen ? '. «~» — сума оцінена, інвойсу ще немає.' : ''}
+          </div>
+        </div>
+        <button className="btn no-print" onClick={() => setOpen(!isOpen)}>{isOpen ? 'Згорнути ▴' : 'Розгорнути ▾'}</button>
       </div>
-      <table className="map-tbl">
+      {isOpen && <table className="map-tbl">
         <thead><tr><th>Сплатити до</th><th>Контейнер</th><th>Постачальник · інвойс</th><th className="hide-s">Позиція</th><th>Залишок</th><th className="hide-s">ETA порт</th></tr></thead>
         <tbody>{rows.map(r => (
           <tr key={r.cont} className={'pp-' + r.st} onClick={() => r.ids.length && onPick(r.ids[0])}>
@@ -1277,7 +1301,7 @@ function PayPlan({ items, today, onPick, src }){
             <td className="mono">{r.st === 'paid' ? '0' : r.bal === null ? '?' : (r.p.est ? '~' : '') + fmtMoney(r.bal, r.p.cur)}</td>
             <td className="mono hide-s">{fmtD(r.eta)}</td>
           </tr>))}</tbody>
-      </table>
+      </table>}
     </div>
   );
 }
@@ -1758,7 +1782,19 @@ function App(){
   const [items, setItems] = useState([]);
   const [docsSrc, setDocsSrc] = useState('');
   const [tarSrc, setTarSrc] = useState('');             // тарифи доставки: '' | ok | old | missing | problem
-  const [costOpen, setCostOpen] = useState(false);
+  // згорнуті/розгорнуті панелі палуби (пам'ятаємо між відкриттями); під час PDF усе розгорнуто
+  const [fold, setFold] = useState(() => Object.assign({ hz: false, pay: false, cost: false }, store.get('mrp_fold_v1', {})));
+  const [printAll, setPrintAll] = useState(false);
+  const setFoldKey = (k, v) => setFold(f => { const n = Object.assign({}, f, { [k]: v }); store.set('mrp_fold_v1', n); return n; });
+  const costOpen = fold.cost || printAll, setCostOpen = v => setFoldKey('cost', v);
+  // висота липкого заголовка → відступ прокрутки, щоб «до списку», «Доставка» тощо не ховались під ним
+  useEffect(() => {
+    const h = document.querySelector('.hud');
+    if (!h || typeof ResizeObserver === 'undefined') return;
+    const upd = () => document.documentElement.style.setProperty('--hud-h', (getComputedStyle(h).position === 'sticky' ? h.offsetHeight : 0) + 'px');
+    const ro = new ResizeObserver(upd); ro.observe(h); window.addEventListener('resize', upd); upd();
+    return () => { ro.disconnect(); window.removeEventListener('resize', upd); };
+  }, []);
   const [tab, setTab] = useState('deck');
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -2005,6 +2041,7 @@ function App(){
     if (q.trim()) r = r.filter(x => x.item.name.toLowerCase().includes(q.trim().toLowerCase()));
     if (filter === 'gap')   r = r.filter(x => x.a.state === 'gap');
     if (filter === 'now')   r = r.filter(x => x.a.orderState === 'now');
+    if (filter === 'soon')  r = r.filter(x => x.a.orderState === 'soon');
     if (filter === 'risk')  r = r.filter(x => x.a.state === 'gap' || x.a.orderState === 'now' || x.a.orderState === 'soon');
     if (filter === 'zero')  r = r.filter(x => x.a.firstZero !== null);
     if (filter === 'over')  r = r.filter(x => x.a.orderState === 'over');
@@ -2098,10 +2135,18 @@ function App(){
   const exportPdf = () => {
     const el = document.getElementById('deck');
     if (!el) return;
+    if (typeof window.html2pdf !== 'function') { say('PDF недоступний: бібліотеку не завантажено, перевірте інтернет', true); return; }
     const prev = cfg.theme;
+    const restore = () => {
+      setPrintAll(false);
+      document.body.classList.remove('printing');
+      document.documentElement.setAttribute('data-theme', prev);
+    };
     document.documentElement.setAttribute('data-theme','light');
     document.body.classList.add('printing');
+    setPrintAll(true);                                   // згорнуті панелі в PDF — розгорнутими
     setTimeout(() => {
+      try {
       html2pdf().set({
         margin:[6,6,6,6], filename:`mrp_${toISO(today)}.pdf`,
         image:{type:'jpeg',quality:.95},
@@ -2109,11 +2154,9 @@ function App(){
         jsPDF:{unit:'mm',format:'a3',orientation:'landscape'}
       }).from(el).save()
         .catch(() => say('PDF не сформовано', true))
-        .finally(() => {
-          document.body.classList.remove('printing');
-          document.documentElement.setAttribute('data-theme', prev);
-        });
-    }, 60);
+        .finally(restore);
+      } catch (e) { say('PDF не сформовано', true); restore(); }
+    }, 500);
   };
 
   const jump = id => {
@@ -2156,6 +2199,25 @@ function App(){
           <button className="btn" onClick={exportPdf}>PDF</button>
           <button className="btn" onClick={() => setTab(tab==='cfg'?'deck':'cfg')}>{tab==='cfg'?'До палуби':'Налаштування'}</button>
         </div>
+        {tab !== 'cfg' && rows.length > 0 && (
+          <div className="hud-kpi">
+            {[
+              ['Позицій', stat.total, 'під контролем', 'v-ion', 'all'],
+              ['Замовляти зараз', stat.now, 'дата замовлення минула', stat.now ? 'v-now' : 'v-dim', 'now'],
+              ['Ризик ≤ 30 днів', stat.soon, 'готувати заявку', stat.soon ? 'v-soon' : 'v-dim', 'soon'],
+              ['Відвантажено', stat.transit, `+${stat.planned} ще не в дорозі`, 'v-ion', null, stat.planned ? `+${stat.planned}` : ''],
+              ['Розрив запасу', stat.gaps, 'купувати на ринку або прискорити', stat.gaps ? 'v-now' : 'v-dim', 'gap'],
+              ['Без оплати', stat.unpaid, 'замовлень не оплачено', stat.unpaid ? 'v-soon' : 'v-dim', 'unpaid'],
+              ['Питання до даних', stat.flags, stat.noStage ? `+${stat.noStage} без етапу` : 'перевірити рядки', stat.flags ? 'v-soon' : 'v-dim', 'flags']
+            ].map(([k, v, sub, cls, f, extra]) => (
+              <button key={k} className={'kpi' + (f && filter === f && f !== 'all' ? ' on' : '') + (k === 'Розрив запасу' && v ? ' alarm' : '')}
+                      title={k + ': ' + v + ' — ' + sub + (f ? ' (натисніть, щоб показати ці позиції)' : '')} disabled={!f}
+                      onClick={() => { if (!f) return; setTab('deck'); setFilter(filter === f ? 'all' : f);
+                        setTimeout(() => { const el = document.getElementById('list'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60); }}>
+                <span className="kpi-k">{k}</span><b className={'kpi-v ' + cls}>{v}{extra ? <small> {extra}</small> : null}</b>
+              </button>))}
+          </div>
+        )}
       </div>
 
       {tab === 'map' ? <MapView items={items} today={today} theme={cfg.theme} rate={cfg.eurUsd} tarSrc={tarSrc}/> : tab === 'cfg' ? (
@@ -2268,9 +2330,22 @@ function App(){
               </div>
             )}
             {rows.length > 0 && (
-              <div className="panel horizon">
+              <div className="panel horizon" id="horizon">
                 <div className="scan"><i></i></div>
-                <div className="eyebrow">Горизонт постачання · 12 місяців</div>
+                <div className="cost-head">
+                  <div>
+                    <div className="eyebrow">Горизонт постачання · 12 місяців</div>
+                    {!(fold.hz || printAll) && <div className="fold-sum">
+                      {rows.length} {plural3(rows.length, 'позиція', 'позиції', 'позицій')}
+                      {stat.gaps ? <> · <b style={{color:'var(--flare)'}}>розрив запасу: {stat.gaps}</b></> : ' · розривів запасу немає'}
+                      {stat.now ? <> · <b style={{color:'var(--flare)'}}>замовляти зараз: {stat.now}</b></> : null}
+                      {stat.soon ? <> · ризик ≤ 30 дн: {stat.soon}</> : null}
+                      {' · '}у дорозі {stat.transit}, ще не відвантажено {stat.planned}
+                    </div>}
+                  </div>
+                  <button className="btn no-print" onClick={() => setFoldKey('hz', !fold.hz)}>{fold.hz ? 'Згорнути ▴' : 'Розгорнути ▾'}</button>
+                </div>
+                {(fold.hz || printAll) && <>
                 <Horizon rows={view.length?view:rows} today={today} onPick={jump} theme={theme}/>
                 <div className="legend">
                   <span><i style={{background:'var(--jade)'}}></i>вище мінімуму</span>
@@ -2280,10 +2355,11 @@ function App(){
                   <span><i style={{border:'2px solid var(--ion)',background:'transparent',borderRadius:'50%',width:9,height:9}}></i>ще не в дорозі</span>
                   <span><i style={{background:'var(--gold)',transform:'rotate(45deg)',width:9,height:9}}></i>дата замовлення</span>
                 </div>
+                </>}
               </div>
             )}
 
-            <div className="tiles">
+            <div className="tiles print-only">
               <div className="panel tile"><div className="k">Позицій</div><div className="v v-ion">{stat.total}</div><div className="s">під контролем</div></div>
               <div className="panel tile"><div className="k">Замовляти зараз</div><div className="v v-now">{stat.now}</div><div className="s">дата замовлення минула</div></div>
               <div className="panel tile"><div className="k">Ризик ≤ 30 днів</div><div className="v v-soon">{stat.soon}</div><div className="s">готувати заявку</div></div>
@@ -2293,16 +2369,17 @@ function App(){
               <div className="panel tile"><div className="k">Питання до даних</div><div className="v" style={{color:stat.flags?'var(--gold)':'var(--dim)'}}>{stat.flags}</div><div className="s">{stat.noStage?`+${stat.noStage} без етапу`:'перевірити рядки'}</div></div>
             </div>
 
-            <PayPlan items={items} today={today} onPick={jump} src={docsSrc}/>
+            <PayPlan items={items} today={today} onPick={jump} src={docsSrc} open={fold.pay || printAll} setOpen={v => setFoldKey('pay', v)}/>
             <CostPanel items={items} rate={cfg.eurUsd} src={tarSrc} open={costOpen} setOpen={setCostOpen}/>
 
-            <div className="toolbar no-print">
+            <div className="toolbar no-print" id="list">
               <input className="field search" placeholder="Пошук позиції" value={q} onChange={e => setQ(e.target.value)}/>
               <select className="field" value={filter} onChange={e => setFilter(e.target.value)}>
                 <option value="all">Усі позиції</option>
                 <option value="gap">Розрив запасу</option>
                 <option value="now">Замовляти зараз</option>
-                <option value="risk">Ризик ≤ 30 днів</option>
+                <option value="soon">Ризик ≤ 30 днів (готувати заявку)</option>
+                <option value="risk">Усі ризики (розрив, зараз, ≤ 30 дн)</option>
                 <option value="zero">Запас обнулиться (у горизонті)</option>
                 <option value="unpaid">Не оплачені</option>
                 <option value="over">Оверсток</option>
